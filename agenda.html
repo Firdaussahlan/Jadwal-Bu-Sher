@@ -1,16 +1,6 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <link rel="manifest" href="./manifest.webmanifest" />
-  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
-  <link rel="apple-touch-icon" href="./icon.svg" />
-  <script>
-    if ("serviceWorker" in navigator) {
-      window.addEventListener("load", () => {
-        navigator.serviceWorker.register("./sw.js").catch(() => {});
-      });
-    }
-  </script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
   <meta name="theme-color" content="#0b0d10" />
@@ -25,6 +15,7 @@
       --muted: #8f99a8;
       --green: #16a34a;
       --green-txt: #22c55e;
+      --red: #be123c;
     }
     * { box-sizing: border-box; }
     body {
@@ -35,330 +26,208 @@
       padding-bottom: 88px;
     }
     .app { max-width: 720px; margin: 0 auto; padding: 10px; }
+
     header {
       position: relative;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 4px 2px 10px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 4px 2px 12px;
     }
     .month-wrap { display: flex; align-items: center; gap: 8px; }
     .month-title { font-size: 19px; font-weight: 700; margin: 0; }
-    .sync-pill {
-      font-size: 11px;
-      color: var(--muted);
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 4px 9px;
-      white-space: nowrap;
-    }
-    .sync-pill.live { color: var(--green-txt); border-color: rgba(34,197,94,.35); }
     .icon-btn {
-      background: var(--surface-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      height: 36px;
-      min-width: 36px;
-      padding: 0 10px;
-      font-size: 15px;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; height: 36px; min-width: 36px; padding: 0 10px;
+      font-size: 15px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
     }
     .menu-popup {
-      position: absolute;
-      right: 2px;
-      top: 44px;
-      z-index: 60;
-      min-width: 225px;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 6px;
-      box-shadow: 0 14px 32px rgba(0,0,0,.6);
-      display: none;
-      flex-direction: column;
-      gap: 2px;
+      position: absolute; right: 2px; top: 44px; z-index: 60;
+      min-width: 190px; background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 12px; padding: 6px; box-shadow: 0 14px 32px rgba(0,0,0,.6);
+      display: none; flex-direction: column; gap: 2px;
     }
     .menu-popup.open { display: flex; }
     .menu-item {
-      width: 100%;
-      text-align: left;
-      background: transparent;
-      color: var(--text);
-      border: none;
-      border-radius: 8px;
-      padding: 10px 12px;
-      font-size: 13.5px;
-      cursor: pointer;
-      display: block;
+      width: 100%; text-align: left; background: transparent; color: var(--text);
+      border: none; border-radius: 8px; padding: 10px 12px; font-size: 13.5px;
+      cursor: pointer; display: block;
     }
     .menu-item:hover { background: rgba(255,255,255,.07); }
-
-    .search-box { position: relative; margin-bottom: 10px; }
-    .search-input {
-      width: 100%;
-      background: var(--surface);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 10px 38px 10px 14px;
-      font-size: 14px;
-      outline: none;
-    }
-    .search-input:focus { border-color: var(--green-txt); }
-    .search-clear {
-      position: absolute;
-      right: 8px;
-      top: 50%;
-      transform: translateY(-50%);
-      background: transparent;
-      color: var(--muted);
-      border: none;
-      font-size: 14px;
-      cursor: pointer;
-      display: none;
-    }
-    .search-clear.show { display: block; }
-    .search-panel {
-      display: none;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 10px;
-      margin-bottom: 10px;
-      max-height: 290px;
-      overflow-y: auto;
-    }
-    .search-panel.open { display: block; }
-    .search-meta { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+    .menu-item.danger { color: #fda4af; }
 
     .calendar {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 14px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
       overflow: hidden;
     }
     .dow {
-      display: grid;
-      grid-template-columns: repeat(7, 1fr);
-      text-align: center;
-      font-size: 11.5px;
-      color: var(--muted);
-      padding: 8px 0;
-      border-bottom: 1px solid var(--border);
+      display: grid; grid-template-columns: repeat(7, 1fr);
+      text-align: center; font-size: 11.5px; color: var(--muted);
+      padding: 8px 0; border-bottom: 1px solid var(--border);
     }
     .week-row {
-      position: relative;
-      display: grid;
-      grid-template-columns: repeat(7, 1fr);
-      height: 106px;
-      border-bottom: 1px solid var(--border);
+      position: relative; display: grid; grid-template-columns: repeat(7, 1fr);
+      height: 106px; min-height: 106px; border-bottom: 1px solid var(--border);
       overflow: hidden;
     }
     .week-row:last-child { border-bottom: none; }
     .day-cell {
-      border-right: 1px solid rgba(255,255,255,.04);
-      padding: 5px 4px 0;
-      cursor: pointer;
-      position: relative;
-      z-index: 1;
+      border-right: 1px solid rgba(255,255,255,.04); padding: 5px 4px 0;
+      cursor: pointer; position: relative; z-index: 1;
     }
     .day-cell:last-child { border-right: none; }
     .day-cell.muted .day-num-val { opacity: .35; }
     .day-cell.selected { background: rgba(255,255,255,.05); }
     .day-num {
-      font-size: 12px;
-      font-weight: 600;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
+      font-size: 12px; font-weight: 600;
+      display: flex; align-items: center; justify-content: space-between;
       margin-bottom: 22px;
     }
     .day-num-val {
-      width: 24px;
-      height: 24px;
-      border-radius: 999px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
+      width: 24px; height: 24px; border-radius: 999px;
+      display: inline-flex; align-items: center; justify-content: center;
     }
     .day-cell.sun .day-num-val { color: #f87171; }
-    .day-cell.today .day-num-val { background: var(--text); color: var(--bg); font-weight: 800; }
-    .day-count { font-size: 10.5px; font-weight: 800; color: var(--green-txt); }
-    .week-bars {
-      position: absolute;
-      left: 0;
-      right: 0;
-      top: 31px;
-      max-height: 44px;
-      overflow: hidden;
-      display: grid;
-      grid-template-columns: repeat(7, 1fr);
-      grid-auto-rows: 20px;
-      gap: 3px 0;
-      padding: 0 1px;
-      z-index: 2;
-      pointer-events: none;
-    }
-    .span-bar {
-      pointer-events: auto;
-      cursor: pointer;
-      color: #fff;
-      font-size: 10.5px;
-      font-weight: 700;
-      line-height: 20px;
-      padding: 0 6px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      margin: 0 1px;
-      border-radius: 999px;
+    .day-cell.today .day-num-val { background: var(--text); color: var(--bg); font-weight: 800; opacity: 1; }
+    .day-count {
+      font-size: 10.5px; font-weight: 800; color: var(--green-txt);
+      padding-right: 2px;
     }
 
+    .week-bars {
+      position: absolute; left: 0; right: 0; top: 31px;
+      max-height: 44px; overflow: hidden;
+      display: grid; grid-template-columns: repeat(7, 1fr);
+      grid-auto-rows: 20px; gap: 3px 0; padding: 0 1px; z-index: 2; pointer-events: none;
+    }
+    .span-bar {
+      pointer-events: auto; cursor: pointer; color: #fff; font-size: 10.5px; font-weight: 700;
+      line-height: 20px; padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      margin: 0 1px;
+    }
+    .span-bar.start-cap { border-top-left-radius: 999px; border-bottom-left-radius: 999px; margin-left: 2px; }
+    .span-bar.end-cap { border-top-right-radius: 999px; border-bottom-right-radius: 999px; margin-right: 2px; }
+    .span-bar.single { border-radius: 999px; margin: 0 2px; }
+
     .event-card {
-      display: flex;
-      gap: 10px;
-      padding: 10px;
-      border-radius: 10px;
-      background: var(--surface-2);
-      margin-bottom: 8px;
-      cursor: pointer;
+      display: flex; gap: 10px; padding: 10px; border-radius: 10px;
+      background: var(--surface-2); margin-bottom: 8px; cursor: pointer;
     }
     .event-card:last-child { margin-bottom: 0; }
     .stripe { width: 4px; border-radius: 4px; flex: 0 0 4px; }
-    .ev-time { font-size: 12px; color: var(--muted); min-width: 68px; }
+    .ev-time { font-size: 12px; color: var(--muted); min-width: 54px; }
     .ev-title { font-size: 14px; font-weight: 700; }
     .ev-note { font-size: 12px; color: var(--muted); margin-top: 2px; }
 
     .fab {
-      position: fixed;
-      right: 18px;
-      bottom: 18px;
-      width: 56px;
-      height: 56px;
-      border-radius: 50%;
-      border: none;
-      background: var(--green);
-      color: #fff;
-      font-size: 28px;
-      box-shadow: 0 10px 24px rgba(0,0,0,.45);
-      cursor: pointer;
-      z-index: 30;
+      position: fixed; right: 18px; bottom: 18px; width: 56px; height: 56px;
+      border-radius: 50%; border: none; background: var(--green); color: #fff;
+      font-size: 28px; box-shadow: 0 10px 24px rgba(0,0,0,.45); cursor: pointer; z-index: 30;
     }
 
     .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(0,0,0,.78);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 10px;
-      z-index: 50;
+      position: fixed; inset: 0; background: rgba(0,0,0,.78); display: none;
+      align-items: center; justify-content: center; padding: 10px; z-index: 50;
     }
     .modal-backdrop.open { display: flex; }
     .modal {
-      position: relative;
-      width: 100%;
-      max-width: 520px;
-      max-height: 92dvh;
-      overflow-y: auto;
-      background: #0d1015;
-      border-radius: 18px;
-      border: 1px solid var(--border);
+      position: relative; width: 100%; max-width: 520px; max-height: 92dvh; overflow-y: auto;
+      background: #0d1015; border-radius: 18px; border: 1px solid var(--border);
     }
-    .form-pad { padding: 16px; }
-    .modal-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 8px;
-      gap: 8px;
-    }
-    label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; }
-    input, select, textarea {
-      width: 100%;
-      background: var(--bg);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px;
-      font-size: 14px;
-    }
-    .toggle-line {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-top: 12px;
-    }
-    .toggle-line input { width: auto; transform: scale(1.25); }
-    .modal-actions { display: flex; gap: 8px; margin-top: 16px; }
-    .btn-primary {
-      flex: 1;
-      background: var(--green);
-      color: #fff;
-      border: none;
-      border-radius: 10px;
-      padding: 12px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    .btn-ghost {
-      background: var(--surface-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px 14px;
-      cursor: pointer;
-    }
-    .detail-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 12px 14px 4px;
+
+    .detail-top { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px 4px; }
+    .avatars { display: flex; justify-content: center; gap: 8px; padding: 4px 16px 8px; }
+    .avatar {
+      width: 40px; height: 40px; border-radius: 50%; background: var(--surface-2);
+      border: 2px solid var(--border); display: flex; align-items: center; justify-content: center;
+      font-size: 12px; font-weight: 700;
     }
     .detail-title {
-      text-align: center;
-      font-size: 20px;
-      font-weight: 800;
-      color: var(--green-txt);
-      padding: 0 18px 14px;
-      margin: 0;
+      text-align: center; font-size: 20px; font-weight: 800; line-height: 1.25;
+      color: var(--green-txt); padding: 0 18px 14px; margin: 0;
     }
+    .range-box {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 20px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);
+    }
+    .range-col { text-align: center; flex: 1; }
+    .range-date { font-size: 12px; color: var(--muted); }
+    .range-time { font-size: 24px; font-weight: 700; margin-top: 2px; }
+    .range-arrow { font-size: 26px; color: var(--green-txt); padding: 0 10px; }
+    .detail-section { padding: 14px 18px; border-bottom: 1px solid var(--border); font-size: 14px; line-height: 1.45; }
     .detail-row {
-      display: flex;
-      gap: 12px;
-      align-items: center;
-      padding: 12px 18px;
-      border-bottom: 1px solid var(--border);
-      font-size: 14px;
+      display: flex; gap: 12px; align-items: center; padding: 12px 18px;
+      border-bottom: 1px solid var(--border); font-size: 14px;
     }
-    .toast {
-      position: fixed;
-      left: 50%;
-      bottom: 24px;
-      transform: translateX(-50%) translateY(20px);
-      background: var(--surface-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 10px 16px;
-      font-size: 13px;
-      opacity: 0;
-      pointer-events: none;
-      transition: all .22s ease;
-      z-index: 95;
-      max-width: 92vw;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+    .detail-row.clickable { cursor: pointer; }
+    .detail-row.clickable:hover { background: rgba(255,255,255,.04); }
+    .detail-meta { text-align: center; color: var(--muted); font-size: 12px; padding: 12px; }
+    .comment-list { padding: 0 16px 10px; display: flex; flex-direction: column; gap: 6px; }
+    .comment-item { background: var(--surface); border-radius: 10px; padding: 8px 12px; font-size: 13px; }
+    .comment-bar {
+      position: sticky; bottom: 0; display: flex; gap: 8px;
+      background: #14181f; border-top: 1px solid var(--border); padding: 10px 12px;
     }
-    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .comment-bar input {
+      flex: 1; background: var(--bg); color: var(--text); border: 1px solid var(--border);
+      border-radius: 999px; padding: 9px 14px; font-size: 13.5px;
+    }
+    .comment-bar button { background: var(--green); color: #fff; border: none; border-radius: 999px; padding: 9px 14px; font-weight: 700; cursor: pointer; }
+
+    .form-pad { padding: 16px; }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px; }
+    label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; }
+    input, select, textarea {
+      width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px; font-size: 14px;
+    }
+    input[type="color"] { padding: 4px; height: 42px; cursor: pointer; }
+    .color-picker-btn {
+      width: 100%; display: flex; align-items: center; justify-content: space-between;
+      background: var(--bg); color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; padding: 11px 12px; font-size: 14px; cursor: pointer;
+    }
+    .color-dot { width: 12px; height: 12px; border-radius: 999px; display: inline-block; margin-right: 8px; }
+    .toggle-line { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; }
+    .toggle-line input { width: auto; transform: scale(1.25); }
+    .check-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; font-size: 14px; cursor: pointer; }
+    .check-row input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--green); cursor: pointer; flex-shrink: 0; }
+
+    .addon-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .addon-chip {
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 999px; padding: 7px 12px; font-size: 12.5px; cursor: pointer;
+    }
+    .addon-chip.active { border-color: var(--green-txt); color: var(--green-txt); }
+    .addon-panel { margin-top: 10px; display: none; }
+    .addon-panel.open { display: block; }
+    .thumb-preview {
+      margin-top: 8px; max-width: 100%; max-height: 160px; border-radius: 10px;
+      border: 1px solid var(--border); display: none; cursor: pointer;
+    }
+
+    .img-popup-body { padding: 12px 16px 18px; text-align: center; }
+    .img-popup-body img { max-width: 100%; max-height: 70dvh; border-radius: 12px; object-fit: contain; }
+
+    .color-option {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 13px 16px; border-bottom: 1px solid var(--border); cursor: pointer;
+    }
+    .color-option:last-child { border-bottom: none; }
+    .mini-edit-btn {
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 4px 8px; font-size: 11.5px; cursor: pointer;
+    }
+    .radio-ring {
+      width: 20px; height: 20px; border-radius: 999px; border: 2px solid var(--muted);
+      display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .color-option.active .radio-ring { border-color: var(--text); }
+    .color-option.active .radio-ring::after {
+      content: ""; width: 10px; height: 10px; border-radius: 999px; background: var(--text);
+    }
+
+    .modal-actions { display: flex; gap: 8px; margin-top: 16px; }
+    .btn-primary { flex: 1; background: var(--green); color: #fff; border: none; border-radius: 10px; padding: 12px; font-weight: 700; cursor: pointer; }
+    .btn-ghost { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; cursor: pointer; }
   </style>
 </head>
 <body>
@@ -369,31 +238,16 @@
         <h1 class="month-title" id="monthTitle"></h1>
         <button class="icon-btn" id="nextMonth" aria-label="Bulan berikutnya">›</button>
       </div>
-      <div style="display:flex;align-items:center;gap:6px;">
-        <span class="sync-pill" id="syncStatus">Lokal</span>
-        <button class="icon-btn" id="btnMainMenu" aria-label="Menu">⋮</button>
-      </div>
+      <button class="icon-btn" id="btnMainMenu" aria-label="Menu">⋮</button>
       <div class="menu-popup" id="mainMenu">
-        <button class="menu-item" id="menuSyncNow">Sinkronkan sekarang</button>
+        <button class="menu-item" id="menuSync">Sinkronkan sekarang</button>
         <button class="menu-item" id="menuToday">Hari ini</button>
-        <button class="menu-item" id="menuBroadcast">Broadcast & Cloud Sync</button>
+        <button class="menu-item" id="menuBroadcastSync">Broadcast &amp; Cloud Sync</button>
         <button class="menu-item" id="menuNotif">Aktifkan Notifikasi Browser</button>
         <button class="menu-item" id="menuExport">Backup (JSON)</button>
         <label class="menu-item">Import (JSON)<input type="file" id="fileImport" accept="application/json" hidden /></label>
       </div>
     </header>
-
-    <div class="search-box">
-      <input
-        type="search"
-        id="searchInput"
-        class="search-input"
-        placeholder="Cari agenda (judul, label, lokasi, catatan, tanggal)..."
-        autocomplete="off"
-      />
-      <button type="button" id="btnClearSearch" class="search-clear" aria-label="Hapus pencarian">✕</button>
-    </div>
-    <div id="searchPanel" class="search-panel"></div>
 
     <section class="calendar">
       <div class="dow">
@@ -405,6 +259,7 @@
 
   <button class="fab" id="btnAdd" aria-label="Tambah agenda">+</button>
 
+  <!-- Popup Seluruh Agenda pada Tanggal yang Diklik -->
   <div class="modal-backdrop" id="dayPopupBackdrop">
     <div class="modal form-pad">
       <div class="modal-head">
@@ -414,64 +269,122 @@
         </div>
         <button type="button" class="icon-btn" id="btnCloseDayPopup">✕</button>
       </div>
-      <div id="dayPopupList"></div>
+      <div id="dayPopupList" style="margin-top:10px;"></div>
       <div class="modal-actions">
-        <button type="button" class="btn-primary" id="btnAddFromDayPopup">+ Tambah agenda</button>
+        <button type="button" class="btn-primary" id="btnAddFromDayPopup">+ Tambah agenda di tanggal ini</button>
       </div>
     </div>
   </div>
 
+  <!-- Detail Gaya TimeTree -->
   <div class="modal-backdrop" id="detailBackdrop">
     <div class="modal">
       <div class="detail-top">
-        <button type="button" class="icon-btn" id="btnCloseDetail">✕</button>
-        <div style="display:flex;gap:6px;">
-          <button type="button" class="icon-btn" id="btnBroadcastNow" title="Broadcast Telegram">📣</button>
-          <button type="button" class="icon-btn" id="btnEditDetail" title="Sunting">✎</button>
-          <button type="button" class="icon-btn" id="btnDeleteDetail" title="Hapus" style="color:#fda4af;">🗑</button>
+        <button type="button" class="icon-btn" id="btnCloseDetail" aria-label="Tutup">✕</button>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button type="button" class="icon-btn" id="btnBroadcastEvent" title="Broadcast manual" aria-label="Broadcast manual">📣</button>
+          <button type="button" class="icon-btn" id="btnEditEvent" title="Sunting agenda" aria-label="Sunting agenda">✏️</button>
+          <button type="button" class="icon-btn danger" id="btnDeleteEvent" title="Hapus agenda" aria-label="Hapus agenda" style="color:#fda4af;">🗑️</button>
         </div>
       </div>
       <h3 class="detail-title" id="dTitle"></h3>
-      <div class="detail-row">🗓️ <span id="dRange"></span></div>
+      <div class="range-box">
+        <div class="range-col"><div class="range-date" id="dStartDate"></div><div class="range-time" id="dStartTime"></div></div>
+        <div class="range-arrow">›</div>
+        <div class="range-col"><div class="range-date" id="dEndDate"></div><div class="range-time" id="dEndTime"></div></div>
+      </div>
+      <div class="detail-section" id="dNote"></div>
+      <div class="detail-row">⏰ <span id="dReminder"></span></div>
       <div class="detail-row">🏷️ <span id="dLabel"></span></div>
-      <div class="detail-row">📍 <span id="dLocation"></span></div>
-      <div class="detail-row">📝 <span id="dNote"></span></div>
+      <div class="detail-row" id="dLocRow">📍 <span id="dLocation"></span></div>
+      <div class="detail-row" id="dUrlRow">🔗 <a id="dUrl" href="#" target="_blank" rel="noopener" style="color:#60a5fa;"></a></div>
+      <div class="detail-row clickable" id="dFileRow">
+        📎 <span id="dFileName" style="flex:1;"></span><span id="dFileBadge" style="color:var(--green-txt);font-size:12px;font-weight:700;"></span>
+      </div>
+      <div class="detail-meta" id="dCreated"></div>
+      <div class="comment-list" id="commentList"></div>
+      <form class="comment-bar" id="commentForm">
+        <input type="text" id="commentInput" placeholder="Komentar lokal..." required />
+        <button type="submit">Kirim</button>
+      </form>
     </div>
   </div>
 
+  <!-- Popup Lihat Gambar Sisipan -->
+  <div class="modal-backdrop" id="imageBackdrop" style="z-index:80;">
+    <div class="modal">
+      <div class="form-pad" style="padding-bottom:8px;">
+        <div class="modal-head">
+          <h3 id="imgPopupTitle" style="margin:0;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Pratinjau Gambar</h3>
+          <button type="button" class="icon-btn" id="btnCloseImage">✕</button>
+        </div>
+      </div>
+      <div class="img-popup-body">
+        <img id="imgPopupEl" alt="Gambar sisipan" />
+      </div>
+    </div>
+  </div>
+
+  <!-- Form Agenda Simpel -->
   <div class="modal-backdrop" id="formBackdrop">
     <form class="modal form-pad" id="eventForm">
       <div class="modal-head">
         <h3 id="formTitle" style="margin:0;">Agenda Baru</h3>
         <button type="button" class="icon-btn" id="btnCloseForm">✕</button>
       </div>
+
       <input type="hidden" id="evId" />
       <label>Judul</label>
       <input type="text" id="evTitle" required placeholder="Contoh: Monitoring Lahan" />
-      <label>Label</label>
-      <select id="evLabel">
-        <option value="NILAM|#15803d">NILAM</option>
-        <option value="MUCCA|#b91c1c">MUCCA</option>
-        <option value="UK|#2563eb">UK</option>
-        <option value="CIAWI|#78716c">CIAWI</option>
-        <option value="LN|#ca8a04">LN</option>
-        <option value="LAWYERING|#7e57c2">LAWYERING</option>
-        <option value="PERSONAL|#64748b">PERSONAL</option>
-      </select>
+
+      <label>Warna Peristiwa</label>
+      <button type="button" class="color-picker-btn" id="btnOpenColorPicker">
+        <span style="display:flex;align-items:center;"><span class="color-dot" id="evColorDot"></span><span id="evColorLabel">NILAM</span></span>
+        <span>›</span>
+      </button>
+      <input type="hidden" id="evColorKey" value="NILAM" />
+
+      <div class="toggle-line"><span>Sepanjang Hari</span><input type="checkbox" id="evAllDay" /></div>
+
       <label>Mulai</label>
       <input type="datetime-local" id="evStart" required />
+
       <label>Selesai</label>
       <input type="datetime-local" id="evEnd" required />
+
       <label>Pengingat</label>
       <select id="evReminder">
         <option value="0">Tanpa pengingat</option>
         <option value="10">10 menit sebelumnya</option>
         <option value="120">2 jam sebelumnya</option>
       </select>
-      <label>Lokasi</label>
-      <input type="text" id="evLocation" placeholder="Aceh / Ciawi / JKT / UK" />
-      <label>Catatan</label>
-      <textarea id="evNote" rows="2" placeholder="Catatan agenda"></textarea>
+
+      <div class="addon-chips">
+        <button type="button" class="addon-chip" data-panel="panelLoc">📍 Lokasi</button>
+        <button type="button" class="addon-chip" data-panel="panelUrl">🔗 URL</button>
+        <button type="button" class="addon-chip" data-panel="panelNote">📝 Catatan</button>
+        <button type="button" class="addon-chip" data-panel="panelFile">📎 Berkas</button>
+      </div>
+
+      <div class="addon-panel" id="panelLoc">
+        <label>Lokasi</label>
+        <input type="text" id="evLocation" placeholder="Ciawi / JKT / UK / FTP" />
+      </div>
+      <div class="addon-panel" id="panelUrl">
+        <label>URL</label>
+        <input type="url" id="evUrl" placeholder="https://..." />
+      </div>
+      <div class="addon-panel" id="panelNote">
+        <label>Catatan</label>
+        <textarea id="evNote" rows="2" placeholder="Catatan agenda"></textarea>
+      </div>
+      <div class="addon-panel" id="panelFile">
+        <label>Sisipkan Gambar / Berkas</label>
+        <input type="file" id="evFile" accept="image/*,.pdf" />
+        <div class="ev-note" id="evFileName"></div>
+        <img id="evThumb" class="thumb-preview" alt="Preview" />
+      </div>
+
       <div class="modal-actions">
         <button type="button" class="btn-ghost" id="btnCancelForm">Batal</button>
         <button type="submit" class="btn-primary">Simpan</button>
@@ -479,456 +392,680 @@
     </form>
   </div>
 
-  <div class="modal-backdrop" id="broadcastBackdrop" style="z-index:75;">
-    <form class="modal form-pad" id="broadcastForm">
+  <!-- Popup Pilih & Custom Warna Peristiwa -->
+  <div class="modal-backdrop" id="colorBackdrop" style="z-index:70;">
+    <div class="modal">
+      <div class="form-pad" style="padding-bottom:10px;">
+        <div class="modal-head">
+          <h3 style="margin:0;">Pilih Warna Peristiwa</h3>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="icon-btn" id="btnToggleCustomColor">+ Custom</button>
+            <button type="button" class="icon-btn" id="btnCloseColor">✕</button>
+          </div>
+        </div>
+        <form id="customColorForm" style="display:none;margin-top:8px;padding:10px;border-radius:12px;background:var(--surface);border:1px solid var(--border);">
+          <input type="hidden" id="editColorKey" />
+          <label style="margin-top:0;">Tulisan / Nama Label</label>
+          <input type="text" id="customColorName" required placeholder="Contoh: ACEH / VIP / FTP" />
+          <label>Warna</label>
+          <input type="color" id="customColorHex" value="#15803d" />
+          <div class="modal-actions" style="margin-top:10px;">
+            <button type="button" class="btn-ghost" id="btnCancelCustomColor">Batal</button>
+            <button type="submit" class="btn-primary">Simpan Label</button>
+          </div>
+        </form>
+      </div>
+      <div id="colorOptionsList"></div>
+    </div>
+  </div>
+
+  <!-- Popup Broadcast & Cloud Sync -->
+  <div class="modal-backdrop" id="syncBackdrop" style="z-index:75;">
+    <form class="modal form-pad" id="syncForm">
       <div class="modal-head">
-        <h3 style="margin:0;">Broadcast & Cloud Sync</h3>
-        <button type="button" class="icon-btn" id="btnCloseBroadcast">✕</button>
+        <h3 style="margin:0;">Broadcast &amp; Cloud Sync</h3>
+        <button type="button" class="icon-btn" id="btnCloseSync">✕</button>
       </div>
-      <div class="toggle-line">
+
+      <label class="check-row">
         <span>Sinkron Realtime (Polling 10 dtk)</span>
-        <input type="checkbox" id="bcSyncEnabled" />
-      </div>
-      <div class="toggle-line">
+        <input type="checkbox" id="cfgRealtime" />
+      </label>
+
+      <label class="check-row">
         <span>Cek Otomatis Broadcast</span>
-        <input type="checkbox" id="bcEnabled" />
-      </div>
+        <input type="checkbox" id="cfgAutoBroadcast" />
+      </label>
+
       <label>Apps Script Web App URL (/exec)</label>
-      <input type="url" id="bcWebhook" placeholder="https://script.google.com/macros/s/.../exec" />
+      <input type="url" id="cfgGasUrl" required placeholder="https://script.google.com/macros/s/.../exec" />
+
       <label>Template Pesan ({label}, {title}, {date}, {time}, {lead}, {location})</label>
-      <textarea id="bcTemplate" rows="5"></textarea>
+      <textarea id="cfgTemplate" rows="6" style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;line-height:1.45;"></textarea>
+
       <div class="modal-actions">
-        <button type="button" class="btn-ghost" id="btnTestBroadcast">Tes Telegram</button>
+        <button type="button" class="btn-ghost" id="btnTestTelegram">Tes Telegram</button>
         <button type="submit" class="btn-primary">Simpan</button>
       </div>
     </form>
   </div>
 
-  <div class="toast" id="toast"></div>
-
   <script>
-    const SYNC_URL_DEFAULT = "https://script.google.com/macros/s/AKfycbwLQ82cJWJKGmRBEVJ6ICPxHwA3zWzMB3HchyxIoog9Iq20VC453fT6S4ohdigDT7Nr7g/exec";
-    const STORAGE_KEY = "jadwal_bu_sher_v15";
-    const CFG_KEY = "jadwal_bu_sher_cfg_v15";
-    const SENT_KEY = "jadwal_bu_sher_sent_v15";
+    const STORAGE_KEY = "jadwal_bu_sher_v12";
+    const COLOR_KEY_STORAGE = "jadwal_bu_sher_colors_v1";
     const monthsId = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
-    const defaultTemplate = "📣 Pengingat Jadwal — {label}\n\nAgenda  : {title}\nTanggal : {date}\nWaktu   : {time} (dalam {lead})\nLokasi  : {location}";
+    const daysId = ["Min","Sen","Sel","Rab","Kam","Jum","Sab"];
 
-    const seedEvents = [
-      {
-        id: "1",
-        title: "NILAM - AGENDA ACEH PIC : KO HANS",
-        label: "NILAM",
-        color: "#15803d",
-        start: "2026-12-01T07:30",
-        end: "2026-12-03T15:40",
-        reminder: 120,
-        location: "Aceh",
-        note: "Berangkat 07:30"
-      }
+    const defaultColors = [
+      { key: "NILAM", color: "#15803d" },
+      { key: "MUCCA", color: "#b91c1c" },
+      { key: "UK", color: "#2563eb" },
+      { key: "CIAWI", color: "#78716c" },
+      { key: "LN", color: "#ca8a04" },
+      { key: "LAWYERING", color: "#7e57c2" },
+      { key: "PERSONAL", color: "#64748b" }
     ];
 
-    let cfg = { syncEnabled: true, autoBroadcast: true, webhook: SYNC_URL_DEFAULT, template: defaultTemplate };
-    try {
-      const savedCfg = JSON.parse(localStorage.getItem(CFG_KEY) || "{}");
-      cfg = Object.assign(cfg, savedCfg);
-    } catch {}
-    if (!cfg.webhook) cfg.webhook = SYNC_URL_DEFAULT;
+    function loadColors() {
+      try {
+        const r = localStorage.getItem(COLOR_KEY_STORAGE);
+        const parsed = r ? JSON.parse(r) : defaultColors;
+        return Array.isArray(parsed) && parsed.length ? parsed : defaultColors;
+      } catch { return defaultColors; }
+    }
+    function saveColors() { localStorage.setItem(COLOR_KEY_STORAGE, JSON.stringify(colorLabels)); }
 
-    let events = seedEvents.slice();
-    try {
-      const rawEvents = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
-      if (Array.isArray(rawEvents) && rawEvents.length) events = rawEvents;
-    } catch {}
+    let colorLabels = loadColors();
 
-    let sentMap = {};
-    try { sentMap = JSON.parse(localStorage.getItem(SENT_KEY) || "{}"); } catch {}
+    const seedEvents = [
+      { id: "1", title: "NILAM - AGENDA ACEH PIC : KO HANS", colorKey: "NILAM", allDay: false, start: "2026-12-01T07:30", end: "2026-12-03T15:40", reminder: 120, location: "Aceh", url: "", note: "Ok confirm selasa tgl 1 berangkat 7.30 dan tgl 3 kamis balik 15.40", fileName: "", fileData: "", createdAt: "2026-11-10", comments: [] }
+    ];
 
-    let lastSig = "";
-    let activeId = null;
+    let events = loadEvents();
     const nowInit = new Date();
     let current = new Date(nowInit.getFullYear(), nowInit.getMonth(), 1);
     let selectedDateStr = toDateStr(nowInit);
+    let activeDetailId = null;
+    let currentFileName = "";
+    let currentFileData = "";
 
-    const toast = (m) => {
-      const el = document.getElementById("toast");
-      el.textContent = m;
-      el.classList.add("show");
-      clearTimeout(toast._t);
-      toast._t = setTimeout(() => el.classList.remove("show"), 2600);
-    };
-    const setSyncPill = (text, live = false) => {
-      const el = document.getElementById("syncStatus");
-      el.textContent = text;
-      el.classList.toggle("live", live);
-    };
+    function getColorMeta(key) { return colorLabels.find(x => x.key === key) || colorLabels[0]; }
+    function loadEvents() {
+      try { const r = localStorage.getItem(STORAGE_KEY); return r ? JSON.parse(r) : seedEvents; }
+      catch { return seedEvents; }
+    }
+    function saveEvents() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(events)); }
+      catch { alert("Penyimpanan lokal penuh. Coba gunakan gambar yang lebih kecil."); }
+    }
     function toDateStr(d) {
       return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
     }
-    function saveLocal() {
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(events)); } catch {}
-    }
-    function normalizeEvent(e) {
-      if (!e || typeof e !== "object") return null;
-      const start = String(e.start || "").slice(0, 16);
-      const end = String(e.end || start || "").slice(0, 16);
-      if (!start || !end) return null;
-      return {
-        id: String(e.id || Date.now()),
-        title: String(e.title || "Agenda"),
-        label: String(e.label || e.colorKey || "NILAM"),
-        color: String(e.color || "#15803d"),
-        start,
-        end,
-        reminder: Number(e.reminder ?? 0),
-        location: String(e.location || ""),
-        note: String(e.note || "")
-      };
-    }
-    function byDate(ds) {
-      return events.filter(e => ds >= e.start.slice(0,10) && ds <= e.end.slice(0,10));
-    }
+    function parseDay(ds) { return new Date(ds + "T00:00:00"); }
     function escapeHtml(s) {
-      return String(s || "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+      return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+    }
+    function formatShortDate(iso) {
+      const d = parseDay(iso.slice(0,10));
+      return `${daysId[d.getDay()]}, ${d.getDate()}/${d.getMonth()+1}/${d.getFullYear()}`;
+    }
+    function getEventsForDate(ds) {
+      return events.filter(ev => ds >= ev.start.slice(0,10) && ds <= ev.end.slice(0,10));
     }
 
-    async function pullFromCloud(silent = true) {
-      if (!cfg.webhook) { setSyncPill("Lokal"); return; }
-      try {
-        const res = await fetch(`${cfg.webhook}?action=sync_get&t=${Date.now()}`, { cache: "no-store" });
-        const data = await res.json();
-        if (data && data.ok && Array.isArray(data.events)) {
-          const clean = data.events.map(normalizeEvent).filter(Boolean);
-          const sig = JSON.stringify(clean.map(e => [e.id, e.start, e.end, e.title, e.label, e.color, e.location, e.note, e.reminder]));
-          if (sig !== lastSig) {
-            lastSig = sig;
-            if (clean.length) events = clean;
-            saveLocal();
-            render();
-            renderSearch();
-          }
-          setSyncPill("Realtime", true);
-        }
-      } catch {
-        setSyncPill("Retry");
-        if (!silent) toast("Gagal sinkron ke Cloud");
-      }
-    }
-
-    async function postCloud(payload) {
-      if (!cfg.webhook) return false;
-      setSyncPill("Sync...");
-      try {
-        await fetch(cfg.webhook, {
-          method: "POST",
-          headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify(payload)
-        });
-        setTimeout(() => pullFromCloud(true), 800);
-        setSyncPill("Realtime", true);
-        return true;
-      } catch {
-        try {
-          await fetch(cfg.webhook, {
-            method: "POST",
-            mode: "no-cors",
-            headers: { "Content-Type": "text/plain;charset=utf-8" },
-            body: JSON.stringify(payload)
-          });
-          setTimeout(() => pullFromCloud(true), 1200);
-          setSyncPill("Realtime", true);
-          return true;
-        } catch {
-          setSyncPill("Antri");
-          return false;
-        }
-      }
-    }
-
-    async function pushEventCloud(ev) {
-      saveLocal();
-      const ok = await postCloud({ action: "sync_save", event: ev });
-      if (ok) toast("Tersimpan & disinkronkan");
-    }
-
-    async function deleteEventCloud(eventId) {
-      events = events.filter(e => e.id !== eventId);
-      saveLocal();
-      await postCloud({ action: "sync_delete", eventId });
-      toast("Agenda dihapus");
-    }
-
-    function buildMessage(ev, leadMin) {
-      const [evDate = "", evTimeRaw = ""] = (ev.start || "").split("T");
-      const lead = leadMin >= 60 && leadMin % 60 === 0 ? `${leadMin / 60} jam` : `${leadMin || 10} menit`;
-      return (cfg.template || defaultTemplate)
-        .replaceAll("{label}", ev.label || "JADWAL")
-        .replaceAll("{title}", ev.title || "")
-        .replaceAll("{date}", evDate || "-")
-        .replaceAll("{time}", evTimeRaw.slice(0, 5) || "-")
-        .replaceAll("{start}", (ev.start || "").replace("T", " "))
-        .replaceAll("{location}", ev.location || "-")
-        .replaceAll("{lead}", lead);
-    }
-
-    async function sendBroadcast(ev, reason = "manual") {
-      const message = buildMessage(ev, Number(ev.reminder || 10));
-      if ("Notification" in window && Notification.permission === "granted") {
-        try { new Notification(`Agenda: ${ev.label}`, { body: message }); } catch {}
-      }
-      if (!cfg.webhook) { toast("URL /exec belum diatur"); return; }
-      await postCloud({
-        action: "broadcast",
-        eventId: ev.id,
-        title: ev.title,
-        label: ev.label,
-        start: ev.start,
-        location: ev.location || "",
-        reason,
-        message
+    function compressImageToDataUrl(file, maxSize = 900, quality = 0.72) {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.max(1, Math.round(img.width * scale));
+            canvas.height = Math.max(1, Math.round(img.height * scale));
+            canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL("image/jpeg", quality));
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
       });
-      toast("Broadcast Telegram dikirim");
     }
 
-    function checkAutoBroadcast() {
-      if (!cfg.autoBroadcast) return;
-      const now = Date.now();
-      let changed = false;
-      events.forEach(ev => {
-        const lead = Number(ev.reminder || 0);
-        if (!lead) return;
-        const startMs = new Date(ev.start).getTime();
-        if (Number.isNaN(startMs)) return;
-        const triggerMs = startMs - lead * 60000;
-        const key = `${ev.id}_${ev.start}_${lead}`;
-        if (!sentMap[key] && now >= triggerMs && now <= triggerMs + 15 * 60000) {
-          sentMap[key] = now;
-          changed = true;
-          sendBroadcast(ev, "auto");
-        }
-      });
-      if (changed) {
-        try { localStorage.setItem(SENT_KEY, JSON.stringify(sentMap)); } catch {}
-      }
+    function openImagePopup(title, src) {
+      document.getElementById("imgPopupTitle").textContent = title || "Pratinjau Gambar";
+      document.getElementById("imgPopupEl").src = src;
+      document.getElementById("imageBackdrop").classList.add("open");
+    }
+    document.getElementById("btnCloseImage").onclick = () => document.getElementById("imageBackdrop").classList.remove("open");
+
+    function buildEventCard(ev) {
+      const meta = getColorMeta(ev.colorKey);
+      const card = document.createElement("div");
+      card.className = "event-card";
+      card.onclick = () => {
+        document.getElementById("dayPopupBackdrop").classList.remove("open");
+        openDetail(ev.id);
+      };
+      card.innerHTML = `
+        <div class="stripe" style="background:${meta.color}"></div>
+        <div class="ev-time">${ev.allDay ? "24 Jam" : ev.start.slice(11,16).replace(":",".")}</div>
+        <div style="flex:1;min-width:0;">
+          <div class="ev-title">${escapeHtml(ev.title)}</div>
+          <div class="ev-note">${escapeHtml([meta.key, ev.location, ev.note].filter(Boolean).join(" • "))}</div>
+        </div>
+      `;
+      return card;
     }
 
-    function openDay(ds) {
+    function openDayPopup(ds) {
       selectedDateStr = ds;
-      const list = byDate(ds);
-      document.getElementById("dayPopupTitle").textContent = ds;
-      document.getElementById("dayPopupSubtitle").textContent = `${list.length} agenda`;
-      document.getElementById("dayPopupList").innerHTML = list.length
-        ? list.map(e => `<div class="event-card" onclick="closeDayAndOpen('${escapeHtml(e.id)}')"><div class="stripe" style="background:${escapeHtml(e.color)}"></div><div class="ev-time">${escapeHtml(e.start.slice(11,16))}</div><div><div class="ev-title">${escapeHtml(e.title)}</div><div class="ev-note">${escapeHtml(e.label)} • ${escapeHtml(e.location || "-")}</div></div></div>`).join("")
-        : `<div class="ev-note">Belum ada agenda.</div>`;
-      document.getElementById("dayPopupBackdrop").classList.add("open");
       render();
+      const d = parseDay(ds);
+      const items = getEventsForDate(ds);
+      document.getElementById("dayPopupTitle").textContent = `${daysId[d.getDay()]}, ${d.getDate()} ${monthsId[d.getMonth()]} ${d.getFullYear()}`;
+      document.getElementById("dayPopupSubtitle").textContent = items.length ? `${items.length} agenda terjadwal` : "Belum ada agenda";
+      const list = document.getElementById("dayPopupList");
+      list.innerHTML = "";
+      if (!items.length) list.innerHTML = '<div class="ev-note" style="padding:10px 0;">Belum ada agenda pada tanggal ini.</div>';
+      items.forEach(ev => list.appendChild(buildEventCard(ev)));
+      document.getElementById("dayPopupBackdrop").classList.add("open");
     }
-    window.closeDayAndOpen = (id) => {
+    document.getElementById("btnCloseDayPopup").onclick = () => document.getElementById("dayPopupBackdrop").classList.remove("open");
+    document.getElementById("btnAddFromDayPopup").onclick = () => {
       document.getElementById("dayPopupBackdrop").classList.remove("open");
-      openDetail(id);
+      openForm();
     };
-
-    function openDetail(id) {
-      const ev = events.find(e => e.id === id);
-      if (!ev) return;
-      activeId = id;
-      document.getElementById("dTitle").textContent = ev.title;
-      document.getElementById("dRange").textContent = `${ev.start.replace("T"," ")} → ${ev.end.replace("T"," ")}`;
-      document.getElementById("dLabel").textContent = ev.label;
-      document.getElementById("dLocation").textContent = ev.location || "-";
-      document.getElementById("dNote").textContent = ev.note || "-";
-      document.getElementById("detailBackdrop").classList.add("open");
-    }
-
-    function renderSearch() {
-      const q = document.getElementById("searchInput").value.trim().toLowerCase();
-      const panel = document.getElementById("searchPanel");
-      document.getElementById("btnClearSearch").classList.toggle("show", q.length > 0);
-      if (!q) { panel.classList.remove("open"); panel.innerHTML = ""; return; }
-      const matches = events.filter(e => [e.title, e.label, e.location, e.note, e.start].join(" ").toLowerCase().includes(q));
-      panel.classList.add("open");
-      panel.innerHTML = `<div class="search-meta">${matches.length} agenda ditemukan</div>` + (matches.map(e =>
-        `<div class="event-card" onclick="openDetail('${escapeHtml(e.id)}')"><div class="stripe" style="background:${escapeHtml(e.color)}"></div><div class="ev-time">${escapeHtml(e.start.slice(0,10))}</div><div><div class="ev-title">${escapeHtml(e.title)}</div><div class="ev-note">${escapeHtml(e.label)} • ${escapeHtml(e.location || "-")}</div></div></div>`
-      ).join("") || `<div class="ev-note">Tidak cocok.</div>`);
-    }
 
     function render() {
       const y = current.getFullYear(), m = current.getMonth();
       document.getElementById("monthTitle").textContent = `${monthsId[m]} ${y}`;
       const todayStr = toDateStr(new Date());
-      const gridStart = new Date(y, m, 1 - new Date(y, m, 1).getDay());
-      const wrap = document.getElementById("weeksWrap");
-      wrap.innerHTML = "";
+
+      const first = new Date(y, m, 1);
+      const gridStart = new Date(y, m, 1 - first.getDay());
+      const weeksWrap = document.getElementById("weeksWrap");
+      weeksWrap.innerHTML = "";
+
       for (let w = 0; w < 6; w++) {
-        const days = Array.from({ length: 7 }, (_, d) => toDateStr(new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + w * 7 + d)));
+        const weekDays = [];
+        for (let d = 0; d < 7; d++) {
+          const dt = new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + w * 7 + d);
+          weekDays.push({ dt, ds: toDateStr(dt), dow: d });
+        }
+        const wStart = weekDays[0].ds, wEnd = weekDays[6].ds;
         const row = document.createElement("div");
         row.className = "week-row";
-        days.forEach((ds, d) => {
-          const cnt = byDate(ds).length;
+
+        weekDays.forEach(({ dt, ds, dow }) => {
+          const cnt = getEventsForDate(ds).length;
           const cell = document.createElement("div");
-          cell.className = "day-cell" + (Number(ds.slice(5,7)) - 1 !== m ? " muted" : "") + (d === 0 ? " sun" : "") + (ds === todayStr ? " today" : "") + (ds === selectedDateStr ? " selected" : "");
-          cell.onclick = () => openDay(ds);
-          cell.innerHTML = `<div class="day-num"><span class="day-num-val">${Number(ds.slice(8,10))}</span>${cnt ? `<span class="day-count">${cnt}</span>` : ""}</div>`;
+          cell.className = "day-cell"
+            + (dt.getMonth() !== m ? " muted" : "")
+            + (dow === 0 ? " sun" : "")
+            + (ds === todayStr ? " today" : "")
+            + (ds === selectedDateStr ? " selected" : "");
+          cell.onclick = () => openDayPopup(ds);
+          cell.innerHTML = `<div class="day-num"><span class="day-num-val">${dt.getDate()}</span>${cnt > 0 ? `<span class="day-count">${cnt}</span>` : ""}</div>`;
           row.appendChild(cell);
         });
-        const spans = events.filter(e => e.end.slice(0,10) >= days[0] && e.start.slice(0,10) <= days[6]).slice(0, 2);
+
+        const spans = [];
+        events.forEach(ev => {
+          const evStart = ev.start.slice(0, 10), evEnd = ev.end.slice(0, 10);
+          if (evEnd < wStart || evStart > wEnd) return;
+          const segStart = evStart < wStart ? wStart : evStart;
+          const segEnd = evEnd > wEnd ? wEnd : evEnd;
+          const startCol = Math.round((parseDay(segStart) - parseDay(wStart)) / 86400000) + 1;
+          const spanLen = Math.round((parseDay(segEnd) - parseDay(segStart)) / 86400000) + 1;
+          spans.push({ ev, segStart, segEnd, startCol, spanLen, isStart: evStart >= wStart, isEnd: evEnd <= wEnd });
+        });
+
         if (spans.length) {
-          const layer = document.createElement("div");
-          layer.className = "week-bars";
-          spans.forEach(e => {
-            const s = Math.max(0, days.indexOf(e.start.slice(0,10) < days[0] ? days[0] : e.start.slice(0,10)));
-            const en = Math.min(6, days.indexOf(e.end.slice(0,10) > days[6] ? days[6] : e.end.slice(0,10)));
+          const barsLayer = document.createElement("div");
+          barsLayer.className = "week-bars";
+          spans.slice(0, 2).forEach(sp => {
+            const meta = getColorMeta(sp.ev.colorKey);
             const bar = document.createElement("div");
-            bar.className = "span-bar";
-            bar.style.background = e.color;
-            bar.style.gridColumn = `${s + 1} / span ${en - s + 1}`;
-            bar.textContent = e.title;
-            bar.onclick = ev => { ev.stopPropagation(); openDay(days[s]); };
-            layer.appendChild(bar);
+            let cls = "span-bar";
+            if (sp.isStart && sp.isEnd) cls += " single";
+            else { if (sp.isStart) cls += " start-cap"; if (sp.isEnd) cls += " end-cap"; }
+            bar.className = cls;
+            bar.style.background = meta.color;
+            bar.style.gridColumn = `${sp.startCol} / span ${sp.spanLen}`;
+            bar.textContent = sp.ev.title;
+            bar.onclick = (e) => {
+              e.stopPropagation();
+              const targetDate = (selectedDateStr >= sp.segStart && selectedDateStr <= sp.segEnd)
+                ? selectedDateStr
+                : sp.segStart;
+              openDayPopup(targetDate);
+            };
+            barsLayer.appendChild(bar);
           });
-          row.appendChild(layer);
+          row.appendChild(barsLayer);
         }
-        wrap.appendChild(row);
+        weeksWrap.appendChild(row);
       }
     }
+
+    function syncColorButton(key) {
+      const meta = getColorMeta(key);
+      document.getElementById("evColorKey").value = meta.key;
+      document.getElementById("evColorLabel").textContent = meta.key;
+      document.getElementById("evColorDot").style.background = meta.color;
+    }
+
+    const colorBackdrop = document.getElementById("colorBackdrop");
+    const customColorForm = document.getElementById("customColorForm");
+
+    function renderColorOptions() {
+      const activeKey = document.getElementById("evColorKey").value;
+      const box = document.getElementById("colorOptionsList");
+      box.innerHTML = "";
+      colorLabels.forEach(item => {
+        const row = document.createElement("div");
+        row.className = "color-option" + (item.key === activeKey ? " active" : "");
+        row.innerHTML = `
+          <span style="display:flex;align-items:center;flex:1;min-width:0;">
+            <span class="color-dot" style="background:${item.color};width:6px;height:20px;border-radius:4px;margin-right:14px;"></span>
+            <strong style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(item.key)}</strong>
+          </span>
+          <button type="button" class="mini-edit-btn">Ubah</button>
+          <span class="radio-ring"></span>
+        `;
+        row.onclick = () => { syncColorButton(item.key); colorBackdrop.classList.remove("open"); };
+        row.querySelector(".mini-edit-btn").onclick = (e) => {
+          e.stopPropagation();
+          document.getElementById("editColorKey").value = item.key;
+          document.getElementById("customColorName").value = item.key;
+          document.getElementById("customColorHex").value = item.color;
+          customColorForm.style.display = "block";
+        };
+        box.appendChild(row);
+      });
+    }
+
+    document.getElementById("btnOpenColorPicker").onclick = () => {
+      customColorForm.style.display = "none";
+      renderColorOptions();
+      colorBackdrop.classList.add("open");
+    };
+    document.getElementById("btnToggleCustomColor").onclick = () => {
+      document.getElementById("editColorKey").value = "";
+      document.getElementById("customColorName").value = "";
+      document.getElementById("customColorHex").value = "#15803d";
+      customColorForm.style.display = customColorForm.style.display === "block" ? "none" : "block";
+    };
+    document.getElementById("btnCancelCustomColor").onclick = () => { customColorForm.style.display = "none"; };
+    customColorForm.onsubmit = (e) => {
+      e.preventDefault();
+      const oldKey = document.getElementById("editColorKey").value;
+      const newName = document.getElementById("customColorName").value.trim().toUpperCase();
+      const newHex = document.getElementById("customColorHex").value;
+      if (!newName) return;
+      if (oldKey) {
+        const target = colorLabels.find(x => x.key === oldKey);
+        if (target) { target.key = newName; target.color = newHex; }
+        events.forEach(ev => { if (ev.colorKey === oldKey) ev.colorKey = newName; });
+        saveEvents();
+      } else {
+        const existing = colorLabels.find(x => x.key === newName);
+        if (existing) existing.color = newHex;
+        else colorLabels.push({ key: newName, color: newHex });
+      }
+      saveColors();
+      syncColorButton(newName);
+      customColorForm.style.display = "none";
+      renderColorOptions();
+      render();
+    };
+    document.getElementById("btnCloseColor").onclick = () => colorBackdrop.classList.remove("open");
+
+    document.querySelectorAll(".addon-chip").forEach(btn => {
+      btn.onclick = () => {
+        const panel = document.getElementById(btn.dataset.panel);
+        const open = !panel.classList.contains("open");
+        panel.classList.toggle("open", open);
+        btn.classList.toggle("active", open);
+      };
+    });
+
+    const evThumb = document.getElementById("evThumb");
+    document.getElementById("evFile").onchange = async (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      currentFileName = f.name;
+      document.getElementById("evFileName").textContent = `Terpilih: ${f.name}`;
+      if (f.type.startsWith("image/")) {
+        currentFileData = await compressImageToDataUrl(f);
+        evThumb.src = currentFileData;
+        evThumb.style.display = "block";
+      } else {
+        currentFileData = "";
+        evThumb.style.display = "none";
+      }
+    };
+    evThumb.onclick = () => { if (currentFileData) openImagePopup(currentFileName, currentFileData); };
+
+    const detailBackdrop = document.getElementById("detailBackdrop");
+    const mainMenu = document.getElementById("mainMenu");
+
+    function openDetail(id) {
+      const ev = events.find(x => x.id === id);
+      if (!ev) return;
+      activeDetailId = id;
+      const meta = getColorMeta(ev.colorKey);
+      document.getElementById("dTitle").textContent = ev.title;
+      document.getElementById("dStartDate").textContent = formatShortDate(ev.start);
+      document.getElementById("dEndDate").textContent = formatShortDate(ev.end);
+      document.getElementById("dStartTime").textContent = ev.allDay ? "24 Jam" : ev.start.slice(11,16).replace(":",".");
+      document.getElementById("dEndTime").textContent = ev.allDay ? "24 Jam" : ev.end.slice(11,16).replace(":",".");
+      document.getElementById("dNote").textContent = ev.note || "Tidak ada catatan.";
+      document.getElementById("dReminder").textContent = ev.reminder ? `Pengingat ${ev.reminder} menit sebelumnya` : "Tidak ada pengingat";
+      document.getElementById("dLabel").textContent = meta.key;
+      document.getElementById("dLocRow").style.display = ev.location ? "flex" : "none";
+      document.getElementById("dLocation").textContent = ev.location || "";
+      const urlRow = document.getElementById("dUrlRow");
+      if (ev.url) { urlRow.style.display = "flex"; const a = document.getElementById("dUrl"); a.href = ev.url; a.textContent = ev.url; }
+      else urlRow.style.display = "none";
+
+      const fileRow = document.getElementById("dFileRow");
+      const badge = document.getElementById("dFileBadge");
+      if (ev.fileName) {
+        fileRow.style.display = "flex";
+        document.getElementById("dFileName").textContent = ev.fileName;
+        badge.textContent = ev.fileData ? "Lihat" : "";
+        fileRow.onclick = () => { if (ev.fileData) openImagePopup(ev.fileName, ev.fileData); };
+      } else {
+        fileRow.style.display = "none";
+        fileRow.onclick = null;
+      }
+
+      document.getElementById("dCreated").textContent = `Acara dibuat • ${ev.createdAt || selectedDateStr}`;
+      document.getElementById("commentList").innerHTML = (ev.comments || []).map(c => `<div class="comment-item">${escapeHtml(c)}</div>`).join("");
+      detailBackdrop.classList.add("open");
+    }
+
+    document.getElementById("commentForm").onsubmit = (e) => {
+      e.preventDefault();
+      const inp = document.getElementById("commentInput");
+      const ev = events.find(x => x.id === activeDetailId);
+      if (!ev || !inp.value.trim()) return;
+      ev.comments = ev.comments || [];
+      ev.comments.push(inp.value.trim());
+      inp.value = "";
+      saveEvents(); openDetail(ev.id);
+    };
+
+    const formBackdrop = document.getElementById("formBackdrop");
+    const eventForm = document.getElementById("eventForm");
 
     function openForm(ev = null) {
       document.getElementById("formTitle").textContent = ev ? "Sunting Agenda" : "Agenda Baru";
       document.getElementById("evId").value = ev?.id || "";
       document.getElementById("evTitle").value = ev?.title || "";
-      document.getElementById("evLabel").value = ev ? `${ev.label}|${ev.color}` : "NILAM|#15803d";
+      syncColorButton(ev?.colorKey || colorLabels[0].key);
+      document.getElementById("evAllDay").checked = !!ev?.allDay;
       document.getElementById("evStart").value = ev?.start || `${selectedDateStr}T09:00`;
       document.getElementById("evEnd").value = ev?.end || `${selectedDateStr}T10:00`;
       document.getElementById("evReminder").value = String(ev?.reminder ?? 10);
       document.getElementById("evLocation").value = ev?.location || "";
+      document.getElementById("evUrl").value = ev?.url || "";
       document.getElementById("evNote").value = ev?.note || "";
-      document.getElementById("formBackdrop").classList.add("open");
+      document.getElementById("evFile").value = "";
+      currentFileName = ev?.fileName || "";
+      currentFileData = ev?.fileData || "";
+      document.getElementById("evFileName").textContent = currentFileName ? `Terpilih: ${currentFileName}` : "";
+      if (currentFileData) { evThumb.src = currentFileData; evThumb.style.display = "block"; }
+      else evThumb.style.display = "none";
+
+      const togglePanel = (panelId, hasVal) => {
+        document.getElementById(panelId).classList.toggle("open", hasVal);
+        document.querySelector(`.addon-chip[data-panel="${panelId}"]`).classList.toggle("active", hasVal);
+      };
+      togglePanel("panelLoc", !!ev?.location);
+      togglePanel("panelUrl", !!ev?.url);
+      togglePanel("panelNote", !!ev?.note);
+      togglePanel("panelFile", !!(ev?.fileName || ev?.fileData));
+      formBackdrop.classList.add("open");
     }
 
-    document.getElementById("eventForm").onsubmit = async (e) => {
+    eventForm.onsubmit = (e) => {
       e.preventDefault();
-      const [label, color] = document.getElementById("evLabel").value.split("|");
       const id = document.getElementById("evId").value || String(Date.now());
+      const old = events.find(x => x.id === id);
       const item = {
         id,
         title: document.getElementById("evTitle").value.trim(),
-        label,
-        color,
+        colorKey: document.getElementById("evColorKey").value,
+        allDay: document.getElementById("evAllDay").checked,
         start: document.getElementById("evStart").value,
         end: document.getElementById("evEnd").value,
         reminder: Number(document.getElementById("evReminder").value),
         location: document.getElementById("evLocation").value.trim(),
-        note: document.getElementById("evNote").value.trim()
+        url: document.getElementById("evUrl").value.trim(),
+        note: document.getElementById("evNote").value.trim(),
+        fileName: currentFileName,
+        fileData: currentFileData,
+        createdAt: old?.createdAt || toDateStr(new Date()),
+        comments: old?.comments || []
       };
       const idx = events.findIndex(x => x.id === id);
       if (idx >= 0) events[idx] = item; else events.push(item);
-      document.getElementById("formBackdrop").classList.remove("open");
-      render();
-      renderSearch();
-      await pushEventCloud(item);
-      checkAutoBroadcast();
+      saveEvents(); formBackdrop.classList.remove("open"); render();
+      if (activeDetailId === id) openDetail(id);
     };
 
-    const mainMenu = document.getElementById("mainMenu");
     document.getElementById("btnMainMenu").onclick = (e) => { e.stopPropagation(); mainMenu.classList.toggle("open"); };
-    document.addEventListener("click", () => mainMenu.classList.remove("open"));
-    document.getElementById("menuSyncNow").onclick = () => { mainMenu.classList.remove("open"); pullFromCloud(false); };
+    document.addEventListener("click", () => { mainMenu.classList.remove("open"); });
+
+    const GAS_BROADCAST_URL = "https://script.google.com/macros/s/AKfycbwLQ82cJWJKGmRBEVJ6ICPxHwA3zWzMB3HchyxIoog9Iq20VC453fT6S4ohdigDT7Nr7g/exec";
+    document.getElementById("btnBroadcastEvent").onclick = async () => {
+      const ev = events.find(x => x.id === activeDetailId);
+      if (!ev) return;
+      const meta = getColorMeta(ev.colorKey);
+      const timeRange = ev.allDay
+        ? `${formatShortDate(ev.start)} – ${formatShortDate(ev.end)} (24 Jam)`
+        : `${formatShortDate(ev.start)} ${ev.start.slice(11,16).replace(":",".")} – ${formatShortDate(ev.end)} ${ev.end.slice(11,16).replace(":",".")}`;
+      const text = [
+        `<b>📌 ${escapeHtml(ev.title)}</b>`,
+        `🏷️ Label: ${escapeHtml(meta.key)}`,
+        `🗓️ Waktu: ${escapeHtml(timeRange)}`,
+        ev.location ? `📍 Lokasi: ${escapeHtml(ev.location)}` : "",
+        ev.note ? `📝 Catatan: ${escapeHtml(ev.note)}` : "",
+        ev.url ? `🔗 Link: ${escapeHtml(ev.url)}` : ""
+      ].filter(Boolean).join("\n");
+
+      const btn = document.getElementById("btnBroadcastEvent");
+      btn.disabled = true;
+      try {
+        const res = await fetch(getGasUrl(), {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ action: "broadcast", text })
+        });
+        const out = await res.json().catch(() => ({}));
+        if (out.ok) {
+          alert("Berhasil dikirim ke grup Telegram!");
+        } else {
+          alert("Gagal kirim ke Telegram. Pastikan handler action \"broadcast\" sudah ada di Code.gs dan di-deploy ulang.");
+        }
+      } catch (err) {
+        alert("Koneksi ke Google Apps Script gagal.");
+      } finally {
+        btn.disabled = false;
+      }
+    };
+    document.getElementById("btnEditEvent").onclick = () => {
+      const ev = events.find(x => x.id === activeDetailId);
+      if (ev) openForm(ev);
+    };
+    document.getElementById("btnDeleteEvent").onclick = () => {
+      if (!confirm("Hapus agenda ini?")) return;
+      events = events.filter(x => x.id !== activeDetailId);
+      saveEvents(); detailBackdrop.classList.remove("open"); activeDetailId = null; render();
+    };
+
+    document.getElementById("btnCloseDetail").onclick = () => detailBackdrop.classList.remove("open");
+    document.getElementById("btnCloseForm").onclick = () => formBackdrop.classList.remove("open");
+    document.getElementById("btnCancelForm").onclick = () => formBackdrop.classList.remove("open");
+    document.getElementById("btnAdd").onclick = () => openForm();
+
+    document.getElementById("prevMonth").onclick = () => { current = new Date(current.getFullYear(), current.getMonth() - 1, 1); render(); };
+    document.getElementById("nextMonth").onclick = () => { current = new Date(current.getFullYear(), current.getMonth() + 1, 1); render(); };
+
     document.getElementById("menuToday").onclick = () => {
-      const n = new Date();
-      current = new Date(n.getFullYear(), n.getMonth(), 1);
-      selectedDateStr = toDateStr(n);
+      const n = new Date(); current = new Date(n.getFullYear(), n.getMonth(), 1); selectedDateStr = toDateStr(n);
+      mainMenu.classList.remove("open"); render();
+    };
+    document.getElementById("menuExport").onclick = () => {
+      const blob = new Blob([JSON.stringify(events, null, 2)], { type: "application/json" });
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "jadwal-bu-sher.json"; a.click();
       mainMenu.classList.remove("open");
-      render();
+    };
+    document.getElementById("fileImport").onchange = async (e) => {
+      const f = e.target.files?.[0]; if (!f) return;
+      try { const d = JSON.parse(await f.text()); if (Array.isArray(d)) { events = d; saveEvents(); render(); } } catch { alert("JSON tidak valid"); }
+      mainMenu.classList.remove("open");
+    };
+    const SYNC_CFG_KEY = "jadwal_bu_sher_sync_cfg_v1";
+    const defaultSyncCfg = {
+      realtime: true,
+      autoBroadcast: true,
+      gasUrl: GAS_BROADCAST_URL,
+      template: "📣 Pengingat Jadwal – {label}\n\nAgenda  : {title}\nTanggal : {date}\nWaktu   : {time} (dalam {lead})\nLokasi  : {location}"
+    };
+    function loadSyncCfg() {
+      try {
+        const r = localStorage.getItem(SYNC_CFG_KEY);
+        return Object.assign({}, defaultSyncCfg, r ? JSON.parse(r) : {});
+      } catch { return Object.assign({}, defaultSyncCfg); }
+    }
+    let syncCfg = loadSyncCfg();
+    function saveSyncCfg() {
+      localStorage.setItem(SYNC_CFG_KEY, JSON.stringify(syncCfg));
+    }
+    function getGasUrl() {
+      return (syncCfg.gasUrl || GAS_BROADCAST_URL).trim();
+    }
+
+    async function syncEventsFromCloud(showAlert = true) {
+      try {
+        const res = await fetch(getGasUrl(), { method: "GET" });
+        const data = await res.json().catch(() => null);
+        if (data && Array.isArray(data.events)) {
+          events = data.events;
+          saveEvents();
+          render();
+          if (showAlert) alert("Sinkronisasi agenda selesai.");
+          return true;
+        }
+        if (showAlert) alert("Sinkronisasi selesai (tidak ada data baru dari server).");
+        return false;
+      } catch (err) {
+        if (showAlert) alert("Gagal sinkronisasi ke Google Apps Script.");
+        return false;
+      }
+    }
+
+    const syncBackdrop = document.getElementById("syncBackdrop");
+    function openSyncPopup() {
+      document.getElementById("cfgRealtime").checked = !!syncCfg.realtime;
+      document.getElementById("cfgAutoBroadcast").checked = !!syncCfg.autoBroadcast;
+      document.getElementById("cfgGasUrl").value = getGasUrl();
+      document.getElementById("cfgTemplate").value = syncCfg.template || defaultSyncCfg.template;
+      syncBackdrop.classList.add("open");
+    }
+    document.getElementById("btnCloseSync").onclick = () => syncBackdrop.classList.remove("open");
+
+    document.getElementById("btnTestTelegram").onclick = async () => {
+      const url = document.getElementById("cfgGasUrl").value.trim() || getGasUrl();
+      const tpl = document.getElementById("cfgTemplate").value;
+      const sample = events[0] || {
+        title: "NILAM - AGENDA ACEH PIC : KO HANS",
+        colorKey: "NILAM",
+        start: `${toDateStr(new Date())}T07:30`,
+        location: "Aceh"
+      };
+      const text = tpl
+        .replace(/\{label\}/g, sample.colorKey || "NILAM")
+        .replace(/\{title\}/g, sample.title || "Agenda")
+        .replace(/\{date\}/g, (sample.start || "").slice(0, 10) || toDateStr(new Date()))
+        .replace(/\{time\}/g, (sample.start || "").slice(11, 16).replace(":", ".") || "07.30")
+        .replace(/\{lead\}/g, "tes")
+        .replace(/\{location\}/g, sample.location || "-");
+
+      const btn = document.getElementById("btnTestTelegram");
+      btn.disabled = true;
+      try {
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ action: "broadcast", message: text })
+        });
+        const out = await res.json().catch(() => ({}));
+        if (out.ok || (out.telegram && out.telegram.ok)) {
+          alert("Tes Telegram berhasil terkirim!");
+        } else {
+          alert("Tes Telegram gagal. Cek URL /exec, Script Properties, dan deploy ulang Code.gs.");
+        }
+      } catch {
+        alert("Koneksi ke Google Apps Script gagal.");
+      } finally {
+        btn.disabled = false;
+      }
+    };
+
+    document.getElementById("syncForm").onsubmit = async (e) => {
+      e.preventDefault();
+      syncCfg = {
+        realtime: document.getElementById("cfgRealtime").checked,
+        autoBroadcast: document.getElementById("cfgAutoBroadcast").checked,
+        gasUrl: document.getElementById("cfgGasUrl").value.trim() || GAS_BROADCAST_URL,
+        template: document.getElementById("cfgTemplate").value || defaultSyncCfg.template
+      };
+      saveSyncCfg();
+      setupRealtimePolling();
+
+      try {
+        await fetch(getGasUrl(), {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ action: "sync_colors", colors: colorLabels })
+        });
+      } catch {}
+
+      syncBackdrop.classList.remove("open");
+      alert("Pengaturan Broadcast & Cloud Sync disimpan.");
+    };
+
+    let pollTimer = null;
+    function setupRealtimePolling() {
+      if (pollTimer) clearInterval(pollTimer);
+      if (syncCfg.realtime) {
+        pollTimer = setInterval(() => {
+          if (document.visibilityState === "visible") syncEventsFromCloud(false);
+        }, 10000);
+      }
+    }
+    setupRealtimePolling();
+
+    document.getElementById("menuSync").onclick = async () => {
+      mainMenu.classList.remove("open");
+      await syncEventsFromCloud(true);
+    };
+    document.getElementById("menuBroadcastSync").onclick = () => {
+      mainMenu.classList.remove("open");
+      openSyncPopup();
     };
     document.getElementById("menuNotif").onclick = async () => {
       mainMenu.classList.remove("open");
-      if (!("Notification" in window)) return toast("Browser tidak mendukung notifikasi");
-      const perm = await Notification.requestPermission();
-      toast(perm === "granted" ? "Notifikasi browser aktif" : "Izin notifikasi ditolak");
-    };
-    document.getElementById("menuBroadcast").onclick = () => {
-      mainMenu.classList.remove("open");
-      document.getElementById("bcSyncEnabled").checked = !!cfg.syncEnabled;
-      document.getElementById("bcEnabled").checked = !!cfg.autoBroadcast;
-      document.getElementById("bcWebhook").value = cfg.webhook || SYNC_URL_DEFAULT;
-      document.getElementById("bcTemplate").value = cfg.template || defaultTemplate;
-      document.getElementById("broadcastBackdrop").classList.add("open");
-    };
-    document.getElementById("broadcastForm").onsubmit = (e) => {
-      e.preventDefault();
-      cfg = {
-        syncEnabled: document.getElementById("bcSyncEnabled").checked,
-        autoBroadcast: document.getElementById("bcEnabled").checked,
-        webhook: document.getElementById("bcWebhook").value.trim() || SYNC_URL_DEFAULT,
-        template: document.getElementById("bcTemplate").value.trim() || defaultTemplate
-      };
-      try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch {}
-      document.getElementById("broadcastBackdrop").classList.remove("open");
-      pullFromCloud(false);
-    };
-    document.getElementById("btnTestBroadcast").onclick = () => {
-      sendBroadcast(events[0] || { id: "test", title: "Tes Agenda", label: "NILAM", start: new Date().toISOString().slice(0,16), reminder: 10, location: "Kantor" });
-    };
-    document.getElementById("btnBroadcastNow").onclick = () => {
-      const ev = events.find(x => x.id === activeId);
-      if (ev) sendBroadcast(ev);
-    };
-    document.getElementById("btnEditDetail").onclick = () => {
-      const ev = events.find(x => x.id === activeId);
-      document.getElementById("detailBackdrop").classList.remove("open");
-      if (ev) openForm(ev);
-    };
-    document.getElementById("btnDeleteDetail").onclick = async () => {
-      if (!activeId) return;
-      await deleteEventCloud(activeId);
-      document.getElementById("detailBackdrop").classList.remove("open");
-      render();
-      renderSearch();
-    };
-    document.getElementById("btnAdd").onclick = () => openForm();
-    document.getElementById("btnAddFromDayPopup").onclick = () => {
-      document.getElementById("dayPopupBackdrop").classList.remove("open");
-      openForm();
-    };
-    document.getElementById("btnCloseDayPopup").onclick = () => document.getElementById("dayPopupBackdrop").classList.remove("open");
-    document.getElementById("btnCloseDetail").onclick = () => document.getElementById("detailBackdrop").classList.remove("open");
-    document.getElementById("btnCloseForm").onclick = () => document.getElementById("formBackdrop").classList.remove("open");
-    document.getElementById("btnCancelForm").onclick = () => document.getElementById("formBackdrop").classList.remove("open");
-    document.getElementById("btnCloseBroadcast").onclick = () => document.getElementById("broadcastBackdrop").classList.remove("open");
-    document.getElementById("prevMonth").onclick = () => { current = new Date(current.getFullYear(), current.getMonth() - 1, 1); render(); };
-    document.getElementById("nextMonth").onclick = () => { current = new Date(current.getFullYear(), current.getMonth() + 1, 1); render(); };
-    document.getElementById("searchInput").oninput = renderSearch;
-    document.getElementById("btnClearSearch").onclick = () => { document.getElementById("searchInput").value = ""; renderSearch(); };
-    document.getElementById("menuExport").onclick = () => {
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(new Blob([JSON.stringify(events, null, 2)], { type: "application/json" }));
-      a.download = "jadwal-bu-sher.json";
-      a.click();
-    };
-    document.getElementById("fileImport").onchange = async (e) => {
-      const f = e.target.files?.[0];
-      if (!f) return;
-      try {
-        const parsed = JSON.parse(await f.text());
-        if (Array.isArray(parsed)) {
-          events = parsed.map(normalizeEvent).filter(Boolean);
-          saveLocal();
-          render();
-          renderSearch();
-        }
-      } catch { toast("JSON tidak valid"); }
+      if (!("Notification" in window)) return alert("Tidak didukung");
+      alert(await Notification.requestPermission() === "granted" ? "Notifikasi aktif." : "Ditolak.");
     };
 
     render();
-    pullFromCloud(true);
-    checkAutoBroadcast();
-    setInterval(() => {
-      if (cfg.syncEnabled && !document.hidden) pullFromCloud(true);
-      checkAutoBroadcast();
-    }, 10000);
-    document.addEventListener("visibilitychange", () => { if (!document.hidden && cfg.syncEnabled) pullFromCloud(true); });
-    window.addEventListener("focus", () => { if (cfg.syncEnabled) pullFromCloud(true); });
-    window.addEventListener("online", () => { if (cfg.syncEnabled) pullFromCloud(true); });
   </script>
 </body>
-</html>
+</html
