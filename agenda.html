@@ -1,4 +1,4 @@
-agenda_html = """<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
@@ -276,16 +276,13 @@ agenda_html = """<!DOCTYPE html>
   <div class="modal-backdrop" id="detailBackdrop">
     <div class="modal">
       <div class="detail-top">
-        <button type="button" class="icon-btn" id="btnCloseDetail">✕</button>
-        <div style="position:relative;">
-          <button type="button" class="icon-btn" id="btnDetailMenu">⋮</button>
-          <div class="menu-popup" id="detailMenu">
-            <button type="button" class="menu-item" id="menuEditEvent">Sunting agenda</button>
-            <button type="button" class="menu-item danger" id="menuDeleteEvent">Hapus agenda</button>
-          </div>
+        <button type="button" class="icon-btn" id="btnCloseDetail" aria-label="Tutup">✕</button>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button type="button" class="icon-btn" id="btnBroadcastEvent" title="Broadcast manual" aria-label="Broadcast manual">📣</button>
+          <button type="button" class="icon-btn" id="btnEditEvent" title="Sunting agenda" aria-label="Sunting agenda">✏️</button>
+          <button type="button" class="icon-btn danger" id="btnDeleteEvent" title="Hapus agenda" aria-label="Hapus agenda" style="color:#fda4af;">🗑️</button>
         </div>
       </div>
-      <div class="avatars"><div class="avatar">BS</div><div class="avatar">KH</div><div class="avatar">TM</div></div>
       <h3 class="detail-title" id="dTitle"></h3>
       <div class="range-box">
         <div class="range-col"><div class="range-date" id="dStartDate"></div><div class="range-time" id="dStartTime"></div></div>
@@ -717,14 +714,12 @@ agenda_html = """<!DOCTYPE html>
     evThumb.onclick = () => { if (currentFileData) openImagePopup(currentFileName, currentFileData); };
 
     const detailBackdrop = document.getElementById("detailBackdrop");
-    const detailMenu = document.getElementById("detailMenu");
     const mainMenu = document.getElementById("mainMenu");
 
     function openDetail(id) {
       const ev = events.find(x => x.id === id);
       if (!ev) return;
       activeDetailId = id;
-      detailMenu.classList.remove("open");
       const meta = getColorMeta(ev.colorKey);
       document.getElementById("dTitle").textContent = ev.title;
       document.getElementById("dStartDate").textContent = formatShortDate(ev.start);
@@ -828,16 +823,39 @@ agenda_html = """<!DOCTYPE html>
     };
 
     document.getElementById("btnMainMenu").onclick = (e) => { e.stopPropagation(); mainMenu.classList.toggle("open"); };
-    document.getElementById("btnDetailMenu").onclick = (e) => { e.stopPropagation(); detailMenu.classList.toggle("open"); };
-    document.addEventListener("click", () => { mainMenu.classList.remove("open"); detailMenu.classList.remove("open"); });
+    document.addEventListener("click", () => { mainMenu.classList.remove("open"); });
 
-    document.getElementById("menuEditEvent").onclick = () => {
-      detailMenu.classList.remove("open");
+    document.getElementById("btnBroadcastEvent").onclick = () => {
+      const ev = events.find(x => x.id === activeDetailId);
+      if (!ev) return;
+      const meta = getColorMeta(ev.colorKey);
+      const timeRange = ev.allDay
+        ? `${formatShortDate(ev.start)} – ${formatShortDate(ev.end)} (24 Jam)`
+        : `${formatShortDate(ev.start)} ${ev.start.slice(11,16).replace(":",".")} – ${formatShortDate(ev.end)} ${ev.end.slice(11,16).replace(":",".")}`;
+      const lines = [
+        `📌 *${ev.title}*`,
+        `🏷️ Label: ${meta.key}`,
+        `🗓️ Waktu: ${timeRange}`,
+        ev.location ? `📍 Lokasi: ${ev.location}` : "",
+        ev.note ? `📝 Catatan: ${ev.note}` : "",
+        ev.url ? `🔗 Link: ${ev.url}` : ""
+      ].filter(Boolean).join("\n");
+      if (navigator.share) {
+        navigator.share({ title: ev.title, text: lines }).catch(() => {});
+      } else if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(lines).then(() => {
+          alert("Teks broadcast berhasil disalin! Silakan tempel ke grup Telegram/WhatsApp.");
+        }).catch(() => alert(lines));
+      } else {
+        alert(lines);
+      }
+    };
+    document.getElementById("btnEditEvent").onclick = () => {
       const ev = events.find(x => x.id === activeDetailId);
       if (ev) openForm(ev);
     };
-    document.getElementById("menuDeleteEvent").onclick = () => {
-      detailMenu.classList.remove("open");
+    document.getElementById("btnDeleteEvent").onclick = () => {
+      if (!confirm("Hapus agenda ini?")) return;
       events = events.filter(x => x.id !== activeDetailId);
       saveEvents(); detailBackdrop.classList.remove("open"); activeDetailId = null; render();
     };
@@ -874,9 +892,3 @@ agenda_html = """<!DOCTYPE html>
   </script>
 </body>
 </html>
-"""
-
-with open("agenda.html", "w", encoding="utf-8") as f:
-    f.write(agenda_html)
-
-print("agenda.html berhasil dibuat:", len(agenda_html), "karakter")
