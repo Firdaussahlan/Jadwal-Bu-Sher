@@ -825,29 +825,41 @@
     document.getElementById("btnMainMenu").onclick = (e) => { e.stopPropagation(); mainMenu.classList.toggle("open"); };
     document.addEventListener("click", () => { mainMenu.classList.remove("open"); });
 
-    document.getElementById("btnBroadcastEvent").onclick = () => {
+    const GAS_BROADCAST_URL = "https://script.google.com/macros/s/AKfycbwLQ82cJWJKGmRBEVJ6ICPxHwA3zWzMB3HchyxIoog9Iq20VC453fT6S4ohdigDT7Nr7g/exec";
+    document.getElementById("btnBroadcastEvent").onclick = async () => {
       const ev = events.find(x => x.id === activeDetailId);
       if (!ev) return;
       const meta = getColorMeta(ev.colorKey);
       const timeRange = ev.allDay
         ? `${formatShortDate(ev.start)} – ${formatShortDate(ev.end)} (24 Jam)`
         : `${formatShortDate(ev.start)} ${ev.start.slice(11,16).replace(":",".")} – ${formatShortDate(ev.end)} ${ev.end.slice(11,16).replace(":",".")}`;
-      const lines = [
-        `📌 *${ev.title}*`,
-        `🏷️ Label: ${meta.key}`,
-        `🗓️ Waktu: ${timeRange}`,
-        ev.location ? `📍 Lokasi: ${ev.location}` : "",
-        ev.note ? `📝 Catatan: ${ev.note}` : "",
-        ev.url ? `🔗 Link: ${ev.url}` : ""
+      const text = [
+        `<b>📌 ${escapeHtml(ev.title)}</b>`,
+        `🏷️ Label: ${escapeHtml(meta.key)}`,
+        `🗓️ Waktu: ${escapeHtml(timeRange)}`,
+        ev.location ? `📍 Lokasi: ${escapeHtml(ev.location)}` : "",
+        ev.note ? `📝 Catatan: ${escapeHtml(ev.note)}` : "",
+        ev.url ? `🔗 Link: ${escapeHtml(ev.url)}` : ""
       ].filter(Boolean).join("\n");
-      if (navigator.share) {
-        navigator.share({ title: ev.title, text: lines }).catch(() => {});
-      } else if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(lines).then(() => {
-          alert("Teks broadcast berhasil disalin! Silakan tempel ke grup Telegram/WhatsApp.");
-        }).catch(() => alert(lines));
-      } else {
-        alert(lines);
+
+      const btn = document.getElementById("btnBroadcastEvent");
+      btn.disabled = true;
+      try {
+        const res = await fetch(GAS_BROADCAST_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ action: "broadcast", text })
+        });
+        const out = await res.json().catch(() => ({}));
+        if (out.ok) {
+          alert("Berhasil dikirim ke grup Telegram!");
+        } else {
+          alert("Gagal kirim ke Telegram. Pastikan handler action \"broadcast\" sudah ada di Code.gs dan di-deploy ulang.");
+        }
+      } catch (err) {
+        alert("Koneksi ke Google Apps Script gagal.");
+      } finally {
+        btn.disabled = false;
       }
     };
     document.getElementById("btnEditEvent").onclick = () => {
