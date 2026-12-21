@@ -188,6 +188,8 @@
     .color-dot { width: 12px; height: 12px; border-radius: 999px; display: inline-block; margin-right: 8px; }
     .toggle-line { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; }
     .toggle-line input { width: auto; transform: scale(1.25); }
+    .check-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; font-size: 14px; cursor: pointer; }
+    .check-row input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--green); cursor: pointer; flex-shrink: 0; }
 
     .addon-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
     .addon-chip {
@@ -415,6 +417,37 @@
       </div>
       <div id="colorOptionsList"></div>
     </div>
+  </div>
+
+  <!-- Popup Broadcast & Cloud Sync -->
+  <div class="modal-backdrop" id="syncBackdrop" style="z-index:75;">
+    <form class="modal form-pad" id="syncForm">
+      <div class="modal-head">
+        <h3 style="margin:0;">Broadcast &amp; Cloud Sync</h3>
+        <button type="button" class="icon-btn" id="btnCloseSync">✕</button>
+      </div>
+
+      <label class="check-row">
+        <span>Sinkron Realtime (Polling 10 dtk)</span>
+        <input type="checkbox" id="cfgRealtime" />
+      </label>
+
+      <label class="check-row">
+        <span>Cek Otomatis Broadcast</span>
+        <input type="checkbox" id="cfgAutoBroadcast" />
+      </label>
+
+      <label>Apps Script Web App URL (/exec)</label>
+      <input type="url" id="cfgGasUrl" required placeholder="https://script.google.com/macros/s/.../exec" />
+
+      <label>Template Pesan ({label}, {title}, {date}, {time}, {lead}, {location})</label>
+      <textarea id="cfgTemplate" rows="6" style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;line-height:1.45;"></textarea>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-ghost" id="btnTestTelegram">Tes Telegram</button>
+        <button type="submit" class="btn-primary">Simpan</button>
+      </div>
+    </form>
   </div>
 
   <script>
@@ -847,7 +880,7 @@
       const btn = document.getElementById("btnBroadcastEvent");
       btn.disabled = true;
       try {
-        const res = await fetch(GAS_BROADCAST_URL, {
+        const res = await fetch(getGasUrl(), {
           method: "POST",
           headers: { "Content-Type": "text/plain;charset=utf-8" },
           body: JSON.stringify({ action: "broadcast", text })
@@ -896,9 +929,30 @@
       try { const d = JSON.parse(await f.text()); if (Array.isArray(d)) { events = d; saveEvents(); render(); } } catch { alert("JSON tidak valid"); }
       mainMenu.classList.remove("open");
     };
+    const SYNC_CFG_KEY = "jadwal_bu_sher_sync_cfg_v1";
+    const defaultSyncCfg = {
+      realtime: true,
+      autoBroadcast: true,
+      gasUrl: GAS_BROADCAST_URL,
+      template: "📣 Pengingat Jadwal – {label}\n\nAgenda  : {title}\nTanggal : {date}\nWaktu   : {time} (dalam {lead})\nLokasi  : {location}"
+    };
+    function loadSyncCfg() {
+      try {
+        const r = localStorage.getItem(SYNC_CFG_KEY);
+        return Object.assign({}, defaultSyncCfg, r ? JSON.parse(r) : {});
+      } catch { return Object.assign({}, defaultSyncCfg); }
+    }
+    let syncCfg = loadSyncCfg();
+    function saveSyncCfg() {
+      localStorage.setItem(SYNC_CFG_KEY, JSON.stringify(syncCfg));
+    }
+    function getGasUrl() {
+      return (syncCfg.gasUrl || GAS_BROADCAST_URL).trim();
+    }
+
     async function syncEventsFromCloud(showAlert = true) {
       try {
-        const res = await fetch(GAS_BROADCAST_URL, { method: "GET" });
+        const res = await fetch(getGasUrl(), { method: "GET" });
         const data = await res.json().catch(() => null);
         if (data && Array.isArray(data.events)) {
           events = data.events;
@@ -915,42 +969,95 @@
       }
     }
 
-    async function broadcastTodayAndSync() {
-      const todayStr = toDateStr(new Date());
-      const items = getEventsForDate(todayStr);
-      const lines = items.length
-        ? items.map(ev => {
-            const meta = getColorMeta(ev.colorKey);
-            const jam = ev.allDay ? "24 Jam" : ev.start.slice(11,16).replace(":",".");
-            return `• <b>${escapeHtml(ev.title)}</b> (${jam}) [${escapeHtml(meta.key)}]${ev.location ? ` - ${escapeHtml(ev.location)}` : ""}`;
-          })
-        : ["Tidak ada agenda terjadwal hari ini."];
-      const text = `<b>📅 Rekap Agenda (${todayStr})</b>\n` + lines.join("\n");
+    const syncBackdrop = document.getElementById("syncBackdrop");
+    function openSyncPopup() {
+      document.getElementById("cfgRealtime").checked = !!syncCfg.realtime;
+      document.getElementById("cfgAutoBroadcast").checked = !!syncCfg.autoBroadcast;
+      document.getElementById("cfgGasUrl").value = getGasUrl();
+      document.getElementById("cfgTemplate").value = syncCfg.template || defaultSyncCfg.template;
+      syncBackdrop.classList.add("open");
+    }
+    document.getElementById("btnCloseSync").onclick = () => syncBackdrop.classList.remove("open");
 
+    document.getElementById("btnTestTelegram").onclick = async () => {
+      const url = document.getElementById("cfgGasUrl").value.trim() || getGasUrl();
+      const tpl = document.getElementById("cfgTemplate").value;
+      const sample = events[0] || {
+        title: "NILAM - AGENDA ACEH PIC : KO HANS",
+        colorKey: "NILAM",
+        start: `${toDateStr(new Date())}T07:30`,
+        location: "Aceh"
+      };
+      const text = tpl
+        .replace(/\{label\}/g, sample.colorKey || "NILAM")
+        .replace(/\{title\}/g, sample.title || "Agenda")
+        .replace(/\{date\}/g, (sample.start || "").slice(0, 10) || toDateStr(new Date()))
+        .replace(/\{time\}/g, (sample.start || "").slice(11, 16).replace(":", ".") || "07.30")
+        .replace(/\{lead\}/g, "tes")
+        .replace(/\{location\}/g, sample.location || "-");
+
+      const btn = document.getElementById("btnTestTelegram");
+      btn.disabled = true;
       try {
-        const res = await fetch(GAS_BROADCAST_URL, {
+        const res = await fetch(url, {
           method: "POST",
           headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify({ action: "broadcast_and_sync", text, events, colors: colorLabels })
+          body: JSON.stringify({ action: "broadcast", message: text })
         });
         const out = await res.json().catch(() => ({}));
-        if (out.ok) {
-          alert("Broadcast Telegram & Cloud Sync berhasil!");
+        if (out.ok || (out.telegram && out.telegram.ok)) {
+          alert("Tes Telegram berhasil terkirim!");
         } else {
-          alert("Terkirim ke server, namun cek respons Telegram di Apps Script.");
+          alert("Tes Telegram gagal. Cek URL /exec, Script Properties, dan deploy ulang Code.gs.");
         }
-      } catch (err) {
-        alert("Gagal melakukan Broadcast & Cloud Sync.");
+      } catch {
+        alert("Koneksi ke Google Apps Script gagal.");
+      } finally {
+        btn.disabled = false;
+      }
+    };
+
+    document.getElementById("syncForm").onsubmit = async (e) => {
+      e.preventDefault();
+      syncCfg = {
+        realtime: document.getElementById("cfgRealtime").checked,
+        autoBroadcast: document.getElementById("cfgAutoBroadcast").checked,
+        gasUrl: document.getElementById("cfgGasUrl").value.trim() || GAS_BROADCAST_URL,
+        template: document.getElementById("cfgTemplate").value || defaultSyncCfg.template
+      };
+      saveSyncCfg();
+      setupRealtimePolling();
+
+      try {
+        await fetch(getGasUrl(), {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ action: "sync_colors", colors: colorLabels })
+        });
+      } catch {}
+
+      syncBackdrop.classList.remove("open");
+      alert("Pengaturan Broadcast & Cloud Sync disimpan.");
+    };
+
+    let pollTimer = null;
+    function setupRealtimePolling() {
+      if (pollTimer) clearInterval(pollTimer);
+      if (syncCfg.realtime) {
+        pollTimer = setInterval(() => {
+          if (document.visibilityState === "visible") syncEventsFromCloud(false);
+        }, 10000);
       }
     }
+    setupRealtimePolling();
 
     document.getElementById("menuSync").onclick = async () => {
       mainMenu.classList.remove("open");
       await syncEventsFromCloud(true);
     };
-    document.getElementById("menuBroadcastSync").onclick = async () => {
+    document.getElementById("menuBroadcastSync").onclick = () => {
       mainMenu.classList.remove("open");
-      await broadcastTodayAndSync();
+      openSyncPopup();
     };
     document.getElementById("menuNotif").onclick = async () => {
       mainMenu.classList.remove("open");
