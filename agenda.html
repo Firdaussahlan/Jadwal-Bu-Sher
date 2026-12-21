@@ -134,12 +134,6 @@
     }
 
     .detail-top { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px 4px; }
-    .avatars { display: flex; justify-content: center; gap: 8px; padding: 4px 16px 8px; }
-    .avatar {
-      width: 40px; height: 40px; border-radius: 50%; background: var(--surface-2);
-      border: 2px solid var(--border); display: flex; align-items: center; justify-content: center;
-      font-size: 12px; font-weight: 700;
-    }
     .detail-title {
       text-align: center; font-size: 20px; font-weight: 800; line-height: 1.25;
       color: var(--green-txt); padding: 0 18px 14px; margin: 0;
@@ -259,7 +253,6 @@
 
   <button class="fab" id="btnAdd" aria-label="Tambah agenda">+</button>
 
-  <!-- Popup Seluruh Agenda pada Tanggal yang Diklik -->
   <div class="modal-backdrop" id="dayPopupBackdrop">
     <div class="modal form-pad">
       <div class="modal-head">
@@ -276,7 +269,6 @@
     </div>
   </div>
 
-  <!-- Detail Gaya TimeTree -->
   <div class="modal-backdrop" id="detailBackdrop">
     <div class="modal">
       <div class="detail-top">
@@ -310,7 +302,6 @@
     </div>
   </div>
 
-  <!-- Popup Lihat Gambar Sisipan -->
   <div class="modal-backdrop" id="imageBackdrop" style="z-index:80;">
     <div class="modal">
       <div class="form-pad" style="padding-bottom:8px;">
@@ -325,7 +316,6 @@
     </div>
   </div>
 
-  <!-- Form Agenda Simpel -->
   <div class="modal-backdrop" id="formBackdrop">
     <form class="modal form-pad" id="eventForm">
       <div class="modal-head">
@@ -392,7 +382,6 @@
     </form>
   </div>
 
-  <!-- Popup Pilih & Custom Warna Peristiwa -->
   <div class="modal-backdrop" id="colorBackdrop" style="z-index:70;">
     <div class="modal">
       <div class="form-pad" style="padding-bottom:10px;">
@@ -419,7 +408,6 @@
     </div>
   </div>
 
-  <!-- Popup Broadcast & Cloud Sync -->
   <div class="modal-backdrop" id="syncBackdrop" style="z-index:75;">
     <form class="modal form-pad" id="syncForm">
       <div class="modal-head">
@@ -453,6 +441,10 @@
   <script>
     const STORAGE_KEY = "jadwal_bu_sher_v12";
     const COLOR_KEY_STORAGE = "jadwal_bu_sher_colors_v1";
+    const SYNC_CFG_KEY = "jadwal_bu_sher_sync_cfg_v1";
+    const SYNC_QUEUE_KEY = "jadwal_bu_sher_sync_queue_v1";
+    const GAS_BROADCAST_URL = "https://script.google.com/macros/s/AKfycbwLQ82cJWJKGmRBEVJ6ICPxHwA3zWzMB3HchyxIoog9Iq20VC453fT6S4ohdigDT7Nr7g/exec";
+
     const monthsId = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
     const daysId = ["Min","Sen","Sel","Rab","Kam","Jum","Sab"];
 
@@ -466,6 +458,13 @@
       { key: "PERSONAL", color: "#64748b" }
     ];
 
+    const defaultSyncCfg = {
+      realtime: true,
+      autoBroadcast: true,
+      gasUrl: GAS_BROADCAST_URL,
+      template: "📣 Pengingat Jadwal – {label}\n\nAgenda  : {title}\nTanggal : {date}\nWaktu   : {time} (dalam {lead})\nLokasi  : {location}"
+    };
+
     function loadColors() {
       try {
         const r = localStorage.getItem(COLOR_KEY_STORAGE);
@@ -478,7 +477,7 @@
     let colorLabels = loadColors();
 
     const seedEvents = [
-      { id: "1", title: "NILAM - AGENDA ACEH PIC : KO HANS", colorKey: "NILAM", allDay: false, start: "2026-12-01T07:30", end: "2026-12-03T15:40", reminder: 120, location: "Aceh", url: "", note: "Ok confirm selasa tgl 1 berangkat 7.30 dan tgl 3 kamis balik 15.40", fileName: "", fileData: "", createdAt: "2026-11-10", comments: [] }
+      { id: "1", title: "NILAM - AGENDA ACEH PIC : KO HANS", colorKey: "NILAM", allDay: false, start: "2026-12-01T07:30", end: "2026-12-03T15:40", reminder: 120, location: "Aceh", url: "", note: "Ok confirm selasa tgl 1 berangkat 7.30 dan tgl 3 kamis balik 15.40", fileName: "", fileData: "", createdAt: "2026-11-10", updatedAt: 0, comments: [] }
     ];
 
     let events = loadEvents();
@@ -511,6 +510,101 @@
     }
     function getEventsForDate(ds) {
       return events.filter(ev => ds >= ev.start.slice(0,10) && ds <= ev.end.slice(0,10));
+    }
+
+    function loadSyncCfg() {
+      try {
+        const r = localStorage.getItem(SYNC_CFG_KEY);
+        return Object.assign({}, defaultSyncCfg, r ? JSON.parse(r) : {});
+      } catch { return Object.assign({}, defaultSyncCfg); }
+    }
+    let syncCfg = loadSyncCfg();
+    function saveSyncCfg() { localStorage.setItem(SYNC_CFG_KEY, JSON.stringify(syncCfg)); }
+    function getGasUrl() { return (syncCfg.gasUrl || GAS_BROADCAST_URL).trim(); }
+
+    function loadSyncQueue() {
+      try {
+        const q = JSON.parse(localStorage.getItem(SYNC_QUEUE_KEY) || "[]");
+        return Array.isArray(q) ? q : [];
+      } catch { return []; }
+    }
+    function saveSyncQueue(q) { localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(q)); }
+    function enqueueSync(payload) {
+      const q = loadSyncQueue();
+      if (payload.action === "sync_save" && payload.event) {
+        const filtered = q.filter(x => !(x.action === "sync_save" && String(x.event && x.event.id) === String(payload.event.id)));
+        filtered.push(payload);
+        saveSyncQueue(filtered);
+        return;
+      }
+      if (payload.action === "sync_delete" && payload.eventId) {
+        const filtered = q.filter(x => !(x.action === "sync_save" && String(x.event && x.event.id) === String(payload.eventId)));
+        filtered.push(payload);
+        saveSyncQueue(filtered);
+        return;
+      }
+      q.push(payload);
+      saveSyncQueue(q);
+    }
+
+    let isFlushingQueue = false;
+    async function flushSyncQueue() {
+      if (isFlushingQueue) return;
+      const q = loadSyncQueue();
+      if (!q.length) return;
+      isFlushingQueue = true;
+      try {
+        const remaining = [];
+        for (let i = 0; i < q.length; i++) {
+          const item = q[i];
+          try {
+            const res = await fetch(getGasUrl(), {
+              method: "POST",
+              headers: { "Content-Type": "text/plain;charset=utf-8" },
+              body: JSON.stringify(item)
+            });
+            const out = await res.json().catch(() => null);
+            if (!out || out.ok === false) {
+              remaining.push(...q.slice(i));
+              break;
+            }
+          } catch {
+            remaining.push(...q.slice(i));
+            break;
+          }
+        }
+        saveSyncQueue(remaining);
+      } finally {
+        isFlushingQueue = false;
+      }
+    }
+
+    async function syncEventsFromCloud(showAlert = true) {
+      await flushSyncQueue();
+      if (loadSyncQueue().length > 0) {
+        if (showAlert) alert("Masih ada antrean perubahan lokal yang menunggu koneksi ke Google Sheets.");
+        return false;
+      }
+      try {
+        const res = await fetch(getGasUrl(), { method: "GET" });
+        const data = await res.json().catch(() => null);
+        if (data && Array.isArray(data.events)) {
+          events = data.events;
+          saveEvents();
+          if (Array.isArray(data.colors) && data.colors.length) {
+            colorLabels = data.colors;
+            saveColors();
+          }
+          render();
+          if (showAlert) alert("Sinkronisasi agenda selesai.");
+          return true;
+        }
+        if (showAlert) alert("Sinkronisasi selesai (tidak ada data baru dari server).");
+        return false;
+      } catch {
+        if (showAlert) alert("Gagal sinkronisasi ke Google Apps Script.");
+        return false;
+      }
     }
 
     function compressImageToDataUrl(file, maxSize = 900, quality = 0.72) {
@@ -715,6 +809,8 @@
         else colorLabels.push({ key: newName, color: newHex });
       }
       saveColors();
+      enqueueSync({ action: "sync_colors", colors: colorLabels });
+      flushSyncQueue();
       syncColorButton(newName);
       customColorForm.style.display = "none";
       renderColorOptions();
@@ -794,8 +890,12 @@
       if (!ev || !inp.value.trim()) return;
       ev.comments = ev.comments || [];
       ev.comments.push(inp.value.trim());
+      ev.updatedAt = Date.now();
       inp.value = "";
-      saveEvents(); openDetail(ev.id);
+      saveEvents();
+      enqueueSync({ action: "sync_save", event: ev });
+      flushSyncQueue();
+      openDetail(ev.id);
     };
 
     const formBackdrop = document.getElementById("formBackdrop");
@@ -831,7 +931,7 @@
       formBackdrop.classList.add("open");
     }
 
-    eventForm.onsubmit = (e) => {
+    eventForm.onsubmit = async (e) => {
       e.preventDefault();
       const id = document.getElementById("evId").value || String(Date.now());
       const old = events.find(x => x.id === id);
@@ -849,18 +949,22 @@
         fileName: currentFileName,
         fileData: currentFileData,
         createdAt: old?.createdAt || toDateStr(new Date()),
+        updatedAt: Date.now(),
         comments: old?.comments || []
       };
       const idx = events.findIndex(x => x.id === id);
       if (idx >= 0) events[idx] = item; else events.push(item);
-      saveEvents(); formBackdrop.classList.remove("open"); render();
+      saveEvents();
+      enqueueSync({ action: "sync_save", event: item });
+      await flushSyncQueue();
+      formBackdrop.classList.remove("open");
+      render();
       if (activeDetailId === id) openDetail(id);
     };
 
     document.getElementById("btnMainMenu").onclick = (e) => { e.stopPropagation(); mainMenu.classList.toggle("open"); };
     document.addEventListener("click", () => { mainMenu.classList.remove("open"); });
 
-    const GAS_BROADCAST_URL = "https://script.google.com/macros/s/AKfycbwLQ82cJWJKGmRBEVJ6ICPxHwA3zWzMB3HchyxIoog9Iq20VC453fT6S4ohdigDT7Nr7g/exec";
     document.getElementById("btnBroadcastEvent").onclick = async () => {
       const ev = events.find(x => x.id === activeDetailId);
       if (!ev) return;
@@ -886,25 +990,34 @@
           body: JSON.stringify({ action: "broadcast", text })
         });
         const out = await res.json().catch(() => ({}));
-        if (out.ok) {
+        if (out.ok || (out.telegram && out.telegram.ok)) {
           alert("Berhasil dikirim ke grup Telegram!");
         } else {
-          alert("Gagal kirim ke Telegram. Pastikan handler action \"broadcast\" sudah ada di Code.gs dan di-deploy ulang.");
+          const reason = (out.telegram && out.telegram.description) || out.error || "Pastikan handler broadcast sudah di-deploy ulang.";
+          alert(`Gagal kirim ke Telegram: ${reason}`);
         }
-      } catch (err) {
+      } catch {
         alert("Koneksi ke Google Apps Script gagal.");
       } finally {
         btn.disabled = false;
       }
     };
+
     document.getElementById("btnEditEvent").onclick = () => {
       const ev = events.find(x => x.id === activeDetailId);
       if (ev) openForm(ev);
     };
-    document.getElementById("btnDeleteEvent").onclick = () => {
+
+    document.getElementById("btnDeleteEvent").onclick = async () => {
       if (!confirm("Hapus agenda ini?")) return;
-      events = events.filter(x => x.id !== activeDetailId);
-      saveEvents(); detailBackdrop.classList.remove("open"); activeDetailId = null; render();
+      const deletedId = activeDetailId;
+      events = events.filter(x => x.id !== deletedId);
+      saveEvents();
+      enqueueSync({ action: "sync_delete", eventId: deletedId });
+      await flushSyncQueue();
+      detailBackdrop.classList.remove("open");
+      activeDetailId = null;
+      render();
     };
 
     document.getElementById("btnCloseDetail").onclick = () => detailBackdrop.classList.remove("open");
@@ -926,48 +1039,18 @@
     };
     document.getElementById("fileImport").onchange = async (e) => {
       const f = e.target.files?.[0]; if (!f) return;
-      try { const d = JSON.parse(await f.text()); if (Array.isArray(d)) { events = d; saveEvents(); render(); } } catch { alert("JSON tidak valid"); }
+      try {
+        const d = JSON.parse(await f.text());
+        if (Array.isArray(d)) {
+          events = d;
+          saveEvents();
+          enqueueSync({ action: "broadcast_and_sync", events, colors: colorLabels, text: "" });
+          await flushSyncQueue();
+          render();
+        }
+      } catch { alert("JSON tidak valid"); }
       mainMenu.classList.remove("open");
     };
-    const SYNC_CFG_KEY = "jadwal_bu_sher_sync_cfg_v1";
-    const defaultSyncCfg = {
-      realtime: true,
-      autoBroadcast: true,
-      gasUrl: GAS_BROADCAST_URL,
-      template: "📣 Pengingat Jadwal – {label}\n\nAgenda  : {title}\nTanggal : {date}\nWaktu   : {time} (dalam {lead})\nLokasi  : {location}"
-    };
-    function loadSyncCfg() {
-      try {
-        const r = localStorage.getItem(SYNC_CFG_KEY);
-        return Object.assign({}, defaultSyncCfg, r ? JSON.parse(r) : {});
-      } catch { return Object.assign({}, defaultSyncCfg); }
-    }
-    let syncCfg = loadSyncCfg();
-    function saveSyncCfg() {
-      localStorage.setItem(SYNC_CFG_KEY, JSON.stringify(syncCfg));
-    }
-    function getGasUrl() {
-      return (syncCfg.gasUrl || GAS_BROADCAST_URL).trim();
-    }
-
-    async function syncEventsFromCloud(showAlert = true) {
-      try {
-        const res = await fetch(getGasUrl(), { method: "GET" });
-        const data = await res.json().catch(() => null);
-        if (data && Array.isArray(data.events)) {
-          events = data.events;
-          saveEvents();
-          render();
-          if (showAlert) alert("Sinkronisasi agenda selesai.");
-          return true;
-        }
-        if (showAlert) alert("Sinkronisasi selesai (tidak ada data baru dari server).");
-        return false;
-      } catch (err) {
-        if (showAlert) alert("Gagal sinkronisasi ke Google Apps Script.");
-        return false;
-      }
-    }
 
     const syncBackdrop = document.getElementById("syncBackdrop");
     function openSyncPopup() {
@@ -1008,7 +1091,8 @@
         if (out.ok || (out.telegram && out.telegram.ok)) {
           alert("Tes Telegram berhasil terkirim!");
         } else {
-          alert("Tes Telegram gagal. Cek URL /exec, Script Properties, dan deploy ulang Code.gs.");
+          const reason = (out.telegram && out.telegram.description) || out.error || "Cek URL /exec, Script Properties, dan deploy ulang Code.gs.";
+          alert(`Tes Telegram gagal: ${reason}`);
         }
       } catch {
         alert("Koneksi ke Google Apps Script gagal.");
@@ -1028,13 +1112,8 @@
       saveSyncCfg();
       setupRealtimePolling();
 
-      try {
-        await fetch(getGasUrl(), {
-          method: "POST",
-          headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify({ action: "sync_colors", colors: colorLabels })
-        });
-      } catch {}
+      enqueueSync({ action: "sync_colors", colors: colorLabels });
+      await flushSyncQueue();
 
       syncBackdrop.classList.remove("open");
       alert("Pengaturan Broadcast & Cloud Sync disimpan.");
@@ -1050,6 +1129,7 @@
       }
     }
     setupRealtimePolling();
+    flushSyncQueue();
 
     document.getElementById("menuSync").onclick = async () => {
       mainMenu.classList.remove("open");
@@ -1068,4 +1148,4 @@
     render();
   </script>
 </body>
-</html
+</html>
