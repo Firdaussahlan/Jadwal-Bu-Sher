@@ -355,13 +355,13 @@
   <div class="app">
     <header>
       <div class="month-wrap">
-        <button class="icon-btn" id="prevMonth">‹</button>
+        <button class="icon-btn" id="prevMonth" aria-label="Bulan sebelumnya">‹</button>
         <h1 class="month-title" id="monthTitle"></h1>
-        <button class="icon-btn" id="nextMonth">›</button>
+        <button class="icon-btn" id="nextMonth" aria-label="Bulan berikutnya">›</button>
       </div>
       <div style="display:flex;align-items:center;gap:6px;">
         <span class="sync-pill" id="syncStatus">Lokal</span>
-        <button class="icon-btn" id="btnMainMenu">⋮</button>
+        <button class="icon-btn" id="btnMainMenu" aria-label="Menu">⋮</button>
       </div>
       <div class="menu-popup" id="mainMenu">
         <button class="menu-item" id="menuSyncNow">Sinkronkan sekarang</button>
@@ -381,7 +381,7 @@
         placeholder="Cari agenda (judul, label, lokasi, catatan, tanggal)..."
         autocomplete="off"
       />
-      <button type="button" id="btnClearSearch" class="search-clear">✕</button>
+      <button type="button" id="btnClearSearch" class="search-clear" aria-label="Hapus pencarian">✕</button>
     </div>
     <div id="searchPanel" class="search-panel"></div>
 
@@ -393,7 +393,7 @@
     </section>
   </div>
 
-  <button class="fab" id="btnAdd">+</button>
+  <button class="fab" id="btnAdd" aria-label="Tambah agenda">+</button>
 
   <div class="modal-backdrop" id="dayPopupBackdrop">
     <div class="modal form-pad">
@@ -497,21 +497,43 @@
   <div class="toast" id="toast"></div>
 
   <script>
-    const https://script.google.com/macros/s/AKfycbwLQ82cJWJKGmRBEVJ6ICPxHwA3zWzMB3HchyxIoog9Iq20VC453fT6S4ohdigDT7Nr7g/exec = ""; // Tempel URL /exec Apps Script di sini agar semua HP otomatis terhubung
-    const STORAGE_KEY = "jadwal_bu_sher_v14";
-    const CFG_KEY = "jadwal_bu_sher_cfg_v14";
-    const SENT_KEY = "jadwal_bu_sher_sent_v14";
+    const SYNC_URL_DEFAULT = "https://script.google.com/macros/s/AKfycbwLQ82cJWJKGmRBEVJ6ICPxHwA3zWzMB3HchyxIoog9Iq20VC453fT6S4ohdigDT7Nr7g/exec";
+    const STORAGE_KEY = "jadwal_bu_sher_v15";
+    const CFG_KEY = "jadwal_bu_sher_cfg_v15";
+    const SENT_KEY = "jadwal_bu_sher_sent_v15";
     const monthsId = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
     const defaultTemplate = "📣 Pengingat Jadwal — {label}\n\nAgenda  : {title}\nTanggal : {date}\nWaktu   : {time} (dalam {lead})\nLokasi  : {location}";
 
-    let cfg = { syncEnabled: true, autoBroadcast: true, webhook: SYNC_URL_DEFAULT, template: defaultTemplate };
-    try { cfg = Object.assign(cfg, JSON.parse(localStorage.getItem(CFG_KEY) || "{}")); } catch {}
-    if (!cfg.webhook && SYNC_URL_DEFAULT) cfg.webhook = SYNC_URL_DEFAULT;
-
-    let events = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null") || [
-      { id: "1", title: "NILAM - AGENDA ACEH PIC : KO HANS", label: "NILAM", color: "#15803d", start: "2026-12-01T07:30", end: "2026-12-03T15:40", reminder: 120, location: "Aceh", note: "Berangkat 07:30" }
+    const seedEvents = [
+      {
+        id: "1",
+        title: "NILAM - AGENDA ACEH PIC : KO HANS",
+        label: "NILAM",
+        color: "#15803d",
+        start: "2026-12-01T07:30",
+        end: "2026-12-03T15:40",
+        reminder: 120,
+        location: "Aceh",
+        note: "Berangkat 07:30"
+      }
     ];
-    let sentMap = JSON.parse(localStorage.getItem(SENT_KEY) || "{}");
+
+    let cfg = { syncEnabled: true, autoBroadcast: true, webhook: SYNC_URL_DEFAULT, template: defaultTemplate };
+    try {
+      const savedCfg = JSON.parse(localStorage.getItem(CFG_KEY) || "{}");
+      cfg = Object.assign(cfg, savedCfg);
+    } catch {}
+    if (!cfg.webhook) cfg.webhook = SYNC_URL_DEFAULT;
+
+    let events = seedEvents.slice();
+    try {
+      const rawEvents = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+      if (Array.isArray(rawEvents) && rawEvents.length) events = rawEvents;
+    } catch {}
+
+    let sentMap = {};
+    try { sentMap = JSON.parse(localStorage.getItem(SENT_KEY) || "{}"); } catch {}
+
     let lastSig = "";
     let activeId = null;
     const nowInit = new Date();
@@ -533,8 +555,29 @@
     function toDateStr(d) {
       return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
     }
-    function saveLocal() { localStorage.setItem(STORAGE_KEY, JSON.stringify(events)); }
-    function byDate(ds) { return events.filter(e => ds >= e.start.slice(0,10) && ds <= e.end.slice(0,10)); }
+    function saveLocal() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(events)); } catch {}
+    }
+    function normalizeEvent(e) {
+      if (!e || typeof e !== "object") return null;
+      const start = String(e.start || "").slice(0, 16);
+      const end = String(e.end || start || "").slice(0, 16);
+      if (!start || !end) return null;
+      return {
+        id: String(e.id || Date.now()),
+        title: String(e.title || "Agenda"),
+        label: String(e.label || e.colorKey || "NILAM"),
+        color: String(e.color || "#15803d"),
+        start,
+        end,
+        reminder: Number(e.reminder ?? 0),
+        location: String(e.location || ""),
+        note: String(e.note || "")
+      };
+    }
+    function byDate(ds) {
+      return events.filter(e => ds >= e.start.slice(0,10) && ds <= e.end.slice(0,10));
+    }
     function escapeHtml(s) {
       return String(s || "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
     }
@@ -545,10 +588,11 @@
         const res = await fetch(`${cfg.webhook}?action=sync_get&t=${Date.now()}`, { cache: "no-store" });
         const data = await res.json();
         if (data && data.ok && Array.isArray(data.events)) {
-          const sig = JSON.stringify(data.events.map(e => [e.id, e.start, e.end, e.title, e.label, e.color, e.location, e.note, e.reminder]));
+          const clean = data.events.map(normalizeEvent).filter(Boolean);
+          const sig = JSON.stringify(clean.map(e => [e.id, e.start, e.end, e.title, e.label, e.color, e.location, e.note, e.reminder]));
           if (sig !== lastSig) {
             lastSig = sig;
-            events = data.events;
+            if (clean.length) events = clean;
             saveLocal();
             render();
             renderSearch();
@@ -622,7 +666,7 @@
       if ("Notification" in window && Notification.permission === "granted") {
         try { new Notification(`Agenda: ${ev.label}`, { body: message }); } catch {}
       }
-      if (!cfg.webhook) { toast("Isi URL /exec dulu"); return; }
+      if (!cfg.webhook) { toast("URL /exec belum diatur"); return; }
       await postCloud({
         action: "broadcast",
         eventId: ev.id,
@@ -653,7 +697,9 @@
           sendBroadcast(ev, "auto");
         }
       });
-      if (changed) localStorage.setItem(SENT_KEY, JSON.stringify(sentMap));
+      if (changed) {
+        try { localStorage.setItem(SENT_KEY, JSON.stringify(sentMap)); } catch {}
+      }
     }
 
     function openDay(ds) {
@@ -794,7 +840,7 @@
       mainMenu.classList.remove("open");
       document.getElementById("bcSyncEnabled").checked = !!cfg.syncEnabled;
       document.getElementById("bcEnabled").checked = !!cfg.autoBroadcast;
-      document.getElementById("bcWebhook").value = cfg.webhook || "";
+      document.getElementById("bcWebhook").value = cfg.webhook || SYNC_URL_DEFAULT;
       document.getElementById("bcTemplate").value = cfg.template || defaultTemplate;
       document.getElementById("broadcastBackdrop").classList.add("open");
     };
@@ -803,10 +849,10 @@
       cfg = {
         syncEnabled: document.getElementById("bcSyncEnabled").checked,
         autoBroadcast: document.getElementById("bcEnabled").checked,
-        webhook: document.getElementById("bcWebhook").value.trim(),
+        webhook: document.getElementById("bcWebhook").value.trim() || SYNC_URL_DEFAULT,
         template: document.getElementById("bcTemplate").value.trim() || defaultTemplate
       };
-      localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
+      try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch {}
       document.getElementById("broadcastBackdrop").classList.remove("open");
       pullFromCloud(false);
     };
@@ -841,3 +887,38 @@
     document.getElementById("btnCloseBroadcast").onclick = () => document.getElementById("broadcastBackdrop").classList.remove("open");
     document.getElementById("prevMonth").onclick = () => { current = new Date(current.getFullYear(), current.getMonth() - 1, 1); render(); };
     document.getElementById("nextMonth").onclick = () => { current = new Date(current.getFullYear(), current.getMonth() + 1, 1); render(); };
+    document.getElementById("searchInput").oninput = renderSearch;
+    document.getElementById("btnClearSearch").onclick = () => { document.getElementById("searchInput").value = ""; renderSearch(); };
+    document.getElementById("menuExport").onclick = () => {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(events, null, 2)], { type: "application/json" }));
+      a.download = "jadwal-bu-sher.json";
+      a.click();
+    };
+    document.getElementById("fileImport").onchange = async (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      try {
+        const parsed = JSON.parse(await f.text());
+        if (Array.isArray(parsed)) {
+          events = parsed.map(normalizeEvent).filter(Boolean);
+          saveLocal();
+          render();
+          renderSearch();
+        }
+      } catch { toast("JSON tidak valid"); }
+    };
+
+    render();
+    pullFromCloud(true);
+    checkAutoBroadcast();
+    setInterval(() => {
+      if (cfg.syncEnabled && !document.hidden) pullFromCloud(true);
+      checkAutoBroadcast();
+    }, 10000);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden && cfg.syncEnabled) pullFromCloud(true); });
+    window.addEventListener("focus", () => { if (cfg.syncEnabled) pullFromCloud(true); });
+    window.addEventListener("online", () => { if (cfg.syncEnabled) pullFromCloud(true); });
+  </script>
+</body>
+</html>
