@@ -1,5 +1,5 @@
-const CACHE_NAME = "agenda-bu-sher-v15";
-const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg"];
+const CACHE_NAME = "portal-bu-sher-v17";
+const ASSETS = ["./", "./index.html", "./agenda.html", "./manifest.webmanifest", "./icon.svg"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -19,7 +19,6 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   const url = event.request.url;
-  // Jangan cache request sinkronisasi ke Google Apps Script
   if (url.includes("script.google.com") || event.request.method !== "GET") {
     return;
   }
