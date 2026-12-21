@@ -1,4 +1,4 @@
-const CACHE_NAME = "portal-bu-sher-v29";
+const CACHE_NAME = "portal-bu-sher-v30";
 const ASSETS = ["./", "./index.html", "./agenda.html", "./manifest.webmanifest", "./icon.svg"];
 
 self.addEventListener("install", (event) => {
