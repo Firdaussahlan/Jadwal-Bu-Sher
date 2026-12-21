@@ -239,6 +239,7 @@
         <button class="menu-item" id="menuBroadcastSync">Broadcast &amp; Cloud Sync</button>
         <button class="menu-item" id="menuNotif">Aktifkan Notifikasi Browser</button>
         <button class="menu-item" id="menuExport">Backup (JSON)</button>
+        <button class="menu-item danger" id="menuResetLocal">Reset Cache Lokal</button>
         <label class="menu-item">Import (JSON)<input type="file" id="fileImport" accept="application/json" hidden /></label>
       </div>
     </header>
@@ -253,6 +254,7 @@
 
   <button class="fab" id="btnAdd" aria-label="Tambah agenda">+</button>
 
+  <!-- Popup Seluruh Agenda pada Tanggal yang Diklik -->
   <div class="modal-backdrop" id="dayPopupBackdrop">
     <div class="modal form-pad">
       <div class="modal-head">
@@ -269,6 +271,7 @@
     </div>
   </div>
 
+  <!-- Detail Gaya TimeTree -->
   <div class="modal-backdrop" id="detailBackdrop">
     <div class="modal">
       <div class="detail-top">
@@ -302,6 +305,7 @@
     </div>
   </div>
 
+  <!-- Popup Lihat Gambar Sisipan -->
   <div class="modal-backdrop" id="imageBackdrop" style="z-index:80;">
     <div class="modal">
       <div class="form-pad" style="padding-bottom:8px;">
@@ -316,6 +320,7 @@
     </div>
   </div>
 
+  <!-- Form Agenda Simpel -->
   <div class="modal-backdrop" id="formBackdrop">
     <form class="modal form-pad" id="eventForm">
       <div class="modal-head">
@@ -382,6 +387,7 @@
     </form>
   </div>
 
+  <!-- Popup Pilih & Custom Warna Peristiwa -->
   <div class="modal-backdrop" id="colorBackdrop" style="z-index:70;">
     <div class="modal">
       <div class="form-pad" style="padding-bottom:10px;">
@@ -408,6 +414,7 @@
     </div>
   </div>
 
+  <!-- Popup Broadcast & Cloud Sync -->
   <div class="modal-backdrop" id="syncBackdrop" style="z-index:75;">
     <form class="modal form-pad" id="syncForm">
       <div class="modal-head">
@@ -425,6 +432,26 @@
         <input type="checkbox" id="cfgAutoBroadcast" />
       </label>
 
+      <label>Jarak Waktu Notifikasi Terkirim (Polling &amp; Cek Otomatis)</label>
+      <select id="cfgPollInterval">
+        <option value="10">Tiap 10 detik (Realtime cepat)</option>
+        <option value="30">Tiap 30 detik</option>
+        <option value="60">Tiap 60 detik (Disarankan)</option>
+        <option value="120">Tiap 2 menit</option>
+        <option value="300">Tiap 5 menit</option>
+        <option value="600">Tiap 10 menit</option>
+        <option value="900">Tiap 15 menit (Sama dengan Trigger GAS)</option>
+      </select>
+
+      <label>Jendela Lead Notifikasi Default (menit sebelum agenda)</label>
+      <select id="cfgLeadWindow">
+        <option value="10">10 menit sebelumnya</option>
+        <option value="15">15 menit sebelumnya</option>
+        <option value="30">30 menit sebelumnya</option>
+        <option value="60">1 jam sebelumnya</option>
+        <option value="120">2 jam sebelumnya</option>
+      </select>
+
       <label>Apps Script Web App URL (/exec)</label>
       <input type="url" id="cfgGasUrl" required placeholder="https://script.google.com/macros/s/.../exec" />
 
@@ -439,7 +466,7 @@
   </div>
 
   <script>
-    const STORAGE_KEY = "jadwal_bu_sher_v12";
+    const STORAGE_KEY = "jadwal_bu_sher_v13";
     const COLOR_KEY_STORAGE = "jadwal_bu_sher_colors_v1";
     const SYNC_CFG_KEY = "jadwal_bu_sher_sync_cfg_v1";
     const SYNC_QUEUE_KEY = "jadwal_bu_sher_sync_queue_v1";
@@ -460,7 +487,9 @@
 
     const defaultSyncCfg = {
       realtime: true,
-      autoBroadcast: true,
+      autoBroadcast: false,
+      pollSec: 60,
+      leadWindow: 120,
       gasUrl: GAS_BROADCAST_URL,
       template: "📣 Pengingat Jadwal – {label}\n\nAgenda  : {title}\nTanggal : {date}\nWaktu   : {time} (dalam {lead})\nLokasi  : {location}"
     };
@@ -480,6 +509,7 @@
       { id: "1", title: "NILAM - AGENDA ACEH PIC : KO HANS", colorKey: "NILAM", allDay: false, start: "2026-12-01T07:30", end: "2026-12-03T15:40", reminder: 120, location: "Aceh", url: "", note: "Ok confirm selasa tgl 1 berangkat 7.30 dan tgl 3 kamis balik 15.40", fileName: "", fileData: "", createdAt: "2026-11-10", updatedAt: 0, comments: [] }
     ];
 
+    try { localStorage.removeItem("jadwal_bu_sher_v12"); } catch {}
     let events = loadEvents();
     const nowInit = new Date();
     let current = new Date(nowInit.getFullYear(), nowInit.getMonth(), 1);
@@ -508,8 +538,23 @@
       const d = parseDay(iso.slice(0,10));
       return `${daysId[d.getDay()]}, ${d.getDate()}/${d.getMonth()+1}/${d.getFullYear()}`;
     }
+    function normIsoDate(v) {
+      if (!v) return "";
+      const s = String(v).trim();
+      const m = s.match(/^(\d{4}-\d{2}-\d{2})/);
+      return m ? m[1] : "";
+    }
+    function getEventRange(ev) {
+      const s = normIsoDate(ev && ev.start);
+      const e = normIsoDate(ev && ev.end) || s;
+      if (!s) return null;
+      return s <= e ? { s, e } : { s: e, e: s };
+    }
     function getEventsForDate(ds) {
-      return events.filter(ev => ds >= ev.start.slice(0,10) && ds <= ev.end.slice(0,10));
+      return (events || []).filter(ev => {
+        const rng = getEventRange(ev);
+        return rng && ds >= rng.s && ds <= rng.e;
+      });
     }
 
     function loadSyncCfg() {
@@ -528,8 +573,11 @@
         return Array.isArray(q) ? q : [];
       } catch { return []; }
     }
-    function saveSyncQueue(q) { localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(q)); }
+    function saveSyncQueue(q) {
+      localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(q));
+    }
     function enqueueSync(payload) {
+      markLocalMutation();
       const q = loadSyncQueue();
       if (payload.action === "sync_save" && payload.event) {
         const filtered = q.filter(x => !(x.action === "sync_save" && String(x.event && x.event.id) === String(payload.event.id)));
@@ -661,7 +709,19 @@
       document.getElementById("dayPopupSubtitle").textContent = items.length ? `${items.length} agenda terjadwal` : "Belum ada agenda";
       const list = document.getElementById("dayPopupList");
       list.innerHTML = "";
-      if (!items.length) list.innerHTML = '<div class="ev-note" style="padding:10px 0;">Belum ada agenda pada tanggal ini.</div>';
+      if (!items.length) {
+        list.innerHTML = '<div class="ev-note" style="padding:10px 0;">Belum ada agenda pada tanggal ini.</div><button type="button" class="btn-ghost" id="btnForceSyncDay" style="width:100%;margin-top:6px;">Paksa Sinkron &amp; Bersihkan Bar Nyangkut</button>';
+        const btnForce = document.getElementById("btnForceSyncDay");
+        if (btnForce) {
+          btnForce.onclick = async () => {
+            localStorage.removeItem(STORAGE_KEY);
+            events = [];
+            render();
+            await syncEventsFromCloud(true);
+            openDayPopup(ds);
+          };
+        }
+      }
       items.forEach(ev => list.appendChild(buildEventCard(ev)));
       document.getElementById("dayPopupBackdrop").classList.add("open");
     }
@@ -705,8 +765,10 @@
         });
 
         const spans = [];
-        events.forEach(ev => {
-          const evStart = ev.start.slice(0, 10), evEnd = ev.end.slice(0, 10);
+        (events || []).forEach(ev => {
+          const rng = getEventRange(ev);
+          if (!rng) return;
+          const evStart = rng.s, evEnd = rng.e;
           if (evEnd < wStart || evStart > wEnd) return;
           const segStart = evStart < wStart ? wStart : evStart;
           const segEnd = evEnd > wEnd ? wEnd : evEnd;
@@ -1056,6 +1118,8 @@
     function openSyncPopup() {
       document.getElementById("cfgRealtime").checked = !!syncCfg.realtime;
       document.getElementById("cfgAutoBroadcast").checked = !!syncCfg.autoBroadcast;
+      document.getElementById("cfgPollInterval").value = String(syncCfg.pollSec || 60);
+      document.getElementById("cfgLeadWindow").value = String(syncCfg.leadWindow || 120);
       document.getElementById("cfgGasUrl").value = getGasUrl();
       document.getElementById("cfgTemplate").value = syncCfg.template || defaultSyncCfg.template;
       syncBackdrop.classList.add("open");
@@ -1106,6 +1170,8 @@
       syncCfg = {
         realtime: document.getElementById("cfgRealtime").checked,
         autoBroadcast: document.getElementById("cfgAutoBroadcast").checked,
+        pollSec: Number(document.getElementById("cfgPollInterval").value || 60),
+        leadWindow: Number(document.getElementById("cfgLeadWindow").value || 120),
         gasUrl: document.getElementById("cfgGasUrl").value.trim() || GAS_BROADCAST_URL,
         template: document.getElementById("cfgTemplate").value || defaultSyncCfg.template
       };
@@ -1119,17 +1185,79 @@
       alert("Pengaturan Broadcast & Cloud Sync disimpan.");
     };
 
+    const SENT_NOTIF_KEY = "jadwal_bu_sher_sent_notif_v1";
+    let lastLocalMutationAt = 0;
+    function markLocalMutation() { lastLocalMutationAt = Date.now(); }
+
+    function loadSentNotifs() {
+      try { return JSON.parse(localStorage.getItem(SENT_NOTIF_KEY) || "{}"); }
+      catch { return {}; }
+    }
+    function markSentNotif(key) {
+      const m = loadSentNotifs();
+      m[key] = Date.now();
+      localStorage.setItem(SENT_NOTIF_KEY, JSON.stringify(m));
+    }
+
+    async function checkAutoBroadcastLocal() {
+      if (!syncCfg.autoBroadcast) return;
+      const now = Date.now();
+      const sent = loadSentNotifs();
+      const maxLead = Number(syncCfg.leadWindow || 120);
+      for (const ev of events) {
+        if (!ev || ev.allDay || !ev.start) continue;
+        const evLead = Number(ev.reminder || 0);
+        if (!evLead) continue;
+        const startMs = new Date(ev.start).getTime();
+        if (Number.isNaN(startMs)) continue;
+        const diffMin = (startMs - now) / 60000;
+        const effectiveLead = Math.min(evLead, maxLead);
+        if (diffMin >= -2 && diffMin <= effectiveLead) {
+          const key = `${ev.id}_${ev.start}_${evLead}`;
+          if (sent[key]) continue;
+          const meta = getColorMeta(ev.colorKey);
+          const text = (syncCfg.template || defaultSyncCfg.template)
+            .replace(/\{label\}/g, meta.key || "")
+            .replace(/\{title\}/g, ev.title || "")
+            .replace(/\{date\}/g, ev.start.slice(0, 10))
+            .replace(/\{time\}/g, ev.start.slice(11, 16).replace(":", "."))
+            .replace(/\{lead\}/g, `${Math.max(1, Math.round(diffMin))} menit`)
+            .replace(/\{location\}/g, ev.location || "-");
+          try {
+            const res = await fetch(getGasUrl(), {
+              method: "POST",
+              headers: { "Content-Type": "text/plain;charset=utf-8" },
+              body: JSON.stringify({ action: "broadcast", message: text })
+            });
+            const out = await res.json().catch(() => ({}));
+            if (out.ok || (out.telegram && out.telegram.ok)) {
+              markSentNotif(key);
+            }
+          } catch {}
+        }
+      }
+    }
+
     let pollTimer = null;
     function setupRealtimePolling() {
       if (pollTimer) clearInterval(pollTimer);
-      if (syncCfg.realtime) {
+      const pollMs = Math.max(10, Number(syncCfg.pollSec || 60)) * 1000;
+      if (syncCfg.realtime || syncCfg.autoBroadcast) {
         pollTimer = setInterval(() => {
-          if (document.visibilityState === "visible") syncEventsFromCloud(false);
-        }, 10000);
+          if (document.visibilityState !== "visible") return;
+          if (document.querySelector(".modal-backdrop.open")) return;
+          if (syncCfg.realtime && (Date.now() - lastLocalMutationAt > 15000) && loadSyncQueue().length === 0) {
+            syncEventsFromCloud(false);
+          }
+          checkAutoBroadcastLocal();
+        }, pollMs);
       }
     }
     setupRealtimePolling();
-    flushSyncQueue();
+    (async () => {
+      await flushSyncQueue();
+      await syncEventsFromCloud(false);
+    })();
 
     document.getElementById("menuSync").onclick = async () => {
       mainMenu.classList.remove("open");
@@ -1138,6 +1266,15 @@
     document.getElementById("menuBroadcastSync").onclick = () => {
       mainMenu.classList.remove("open");
       openSyncPopup();
+    };
+    document.getElementById("menuResetLocal").onclick = async () => {
+      mainMenu.classList.remove("open");
+      if (!confirm("Bersihkan cache lokal agenda & tarik ulang dari Google Sheets?")) return;
+      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(SYNC_QUEUE_KEY);
+      events = [];
+      render();
+      await syncEventsFromCloud(true);
     };
     document.getElementById("menuNotif").onclick = async () => {
       mainMenu.classList.remove("open");
@@ -1148,4 +1285,4 @@
     render();
   </script>
 </body>
-</html>
+</html
