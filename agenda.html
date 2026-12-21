@@ -238,8 +238,10 @@
       </div>
       <button class="icon-btn" id="btnMainMenu" aria-label="Menu">⋮</button>
       <div class="menu-popup" id="mainMenu">
+        <button class="menu-item" id="menuSync">Sinkronkan sekarang</button>
         <button class="menu-item" id="menuToday">Hari ini</button>
-        <button class="menu-item" id="menuNotif">Aktifkan Notifikasi</button>
+        <button class="menu-item" id="menuBroadcastSync">Broadcast &amp; Cloud Sync</button>
+        <button class="menu-item" id="menuNotif">Aktifkan Notifikasi Browser</button>
         <button class="menu-item" id="menuExport">Backup (JSON)</button>
         <label class="menu-item">Import (JSON)<input type="file" id="fileImport" accept="application/json" hidden /></label>
       </div>
@@ -893,6 +895,62 @@
       const f = e.target.files?.[0]; if (!f) return;
       try { const d = JSON.parse(await f.text()); if (Array.isArray(d)) { events = d; saveEvents(); render(); } } catch { alert("JSON tidak valid"); }
       mainMenu.classList.remove("open");
+    };
+    async function syncEventsFromCloud(showAlert = true) {
+      try {
+        const res = await fetch(GAS_BROADCAST_URL, { method: "GET" });
+        const data = await res.json().catch(() => null);
+        if (data && Array.isArray(data.events)) {
+          events = data.events;
+          saveEvents();
+          render();
+          if (showAlert) alert("Sinkronisasi agenda selesai.");
+          return true;
+        }
+        if (showAlert) alert("Sinkronisasi selesai (tidak ada data baru dari server).");
+        return false;
+      } catch (err) {
+        if (showAlert) alert("Gagal sinkronisasi ke Google Apps Script.");
+        return false;
+      }
+    }
+
+    async function broadcastTodayAndSync() {
+      const todayStr = toDateStr(new Date());
+      const items = getEventsForDate(todayStr);
+      const lines = items.length
+        ? items.map(ev => {
+            const meta = getColorMeta(ev.colorKey);
+            const jam = ev.allDay ? "24 Jam" : ev.start.slice(11,16).replace(":",".");
+            return `• <b>${escapeHtml(ev.title)}</b> (${jam}) [${escapeHtml(meta.key)}]${ev.location ? ` - ${escapeHtml(ev.location)}` : ""}`;
+          })
+        : ["Tidak ada agenda terjadwal hari ini."];
+      const text = `<b>📅 Rekap Agenda (${todayStr})</b>\n` + lines.join("\n");
+
+      try {
+        const res = await fetch(GAS_BROADCAST_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ action: "broadcast_and_sync", text, events, colors: colorLabels })
+        });
+        const out = await res.json().catch(() => ({}));
+        if (out.ok) {
+          alert("Broadcast Telegram & Cloud Sync berhasil!");
+        } else {
+          alert("Terkirim ke server, namun cek respons Telegram di Apps Script.");
+        }
+      } catch (err) {
+        alert("Gagal melakukan Broadcast & Cloud Sync.");
+      }
+    }
+
+    document.getElementById("menuSync").onclick = async () => {
+      mainMenu.classList.remove("open");
+      await syncEventsFromCloud(true);
+    };
+    document.getElementById("menuBroadcastSync").onclick = async () => {
+      mainMenu.classList.remove("open");
+      await broadcastTodayAndSync();
     };
     document.getElementById("menuNotif").onclick = async () => {
       mainMenu.classList.remove("open");
